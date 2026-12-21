@@ -1,0 +1,930 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <xsd:schema id="root" xmlns="" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:msdata="urn:schemas-microsoft-com:xml-msdata">
+    <xsd:import namespace="http://www.w3.org/XML/1998/namespace" />
+    <xsd:element name="root" msdata:IsDataSet="true">
+      <xsd:complexType>
+        <xsd:choice maxOccurs="unbounded">
+          <xsd:element name="metadata">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" />
+              </xsd:sequence>
+              <xsd:attribute name="name" use="required" type="xsd:string" />
+              <xsd:attribute name="type" type="xsd:string" />
+              <xsd:attribute name="mimetype" type="xsd:string" />
+              <xsd:attribute ref="xml:space" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="assembly">
+            <xsd:complexType>
+              <xsd:attribute name="alias" type="xsd:string" />
+              <xsd:attribute name="name" type="xsd:string" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="data">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" msdata:Ordinal="1" />
+                <xsd:element name="comment" type="xsd:string" minOccurs="0" msdata:Ordinal="2" />
+              </xsd:sequence>
+              <xsd:attribute name="name" type="xsd:string" use="required" msdata:Ordinal="1" />
+              <xsd:attribute name="type" type="xsd:string" msdata:Ordinal="3" />
+              <xsd:attribute name="mimetype" type="xsd:string" msdata:Ordinal="4" />
+              <xsd:attribute ref="xml:space" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="resheader">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" msdata:Ordinal="1" />
+              </xsd:sequence>
+              <xsd:attribute name="name" type="xsd:string" use="required" />
+            </xsd:complexType>
+          </xsd:element>
+        </xsd:choice>
+      </xsd:complexType>
+    </xsd:element>
+  </xsd:schema>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="AppTitle" xml:space="preserve">
+    <value>DriveCopy - Google Drive 安全フォルダコピー</value>
+  </data>
+  <data name="AppSubtitle" xml:space="preserve">
+    <value>容量厳守・3点検証・非破壊新規コピー（元データ削除・上書きなし）</value>
+  </data>
+  <data name="SectionOAuthTitle" xml:space="preserve">
+    <value>1. OAuth 2.0 クライアント設定</value>
+  </data>
+  <data name="ButtonConfigureOAuth" xml:space="preserve">
+    <value>OAuth クライアント設定...</value>
+  </data>
+  <data name="OAuthConfiguredLabel" xml:space="preserve">
+    <value>設定済み（DPAPI で暗号化保存されています）</value>
+  </data>
+  <data name="OAuthNotConfiguredLabel" xml:space="preserve">
+    <value>未設定（Google Cloud デスクトップ OAuth 設定が必要です）</value>
+  </data>
+  <data name="SectionAccountsTitle" xml:space="preserve">
+    <value>2. アカウント認証（独立セッション）</value>
+  </data>
+  <data name="SourceAccountHeader" xml:space="preserve">
+    <value>コピー元アカウント（読み取り専用: drive.readonly）</value>
+  </data>
+  <data name="DestAccountHeader" xml:space="preserve">
+    <value>コピー先アカウント（drive / 削除・上書き・権限変更なし）</value>
+  </data>
+  <data name="AccountNotAuthenticated" xml:space="preserve">
+    <value>未認証</value>
+  </data>
+  <data name="AccountAuthenticatedFormat" xml:space="preserve">
+    <value>{0} ({1})</value>
+  </data>
+  <data name="AccountSameEmailWarning" xml:space="preserve">
+    <value>注意: コピー元とコピー先に同一アカウント（{0}）が指定されています。循環コピーに注意してください。</value>
+  </data>
+  <data name="ButtonLogin" xml:space="preserve">
+    <value>ログイン</value>
+  </data>
+  <data name="ButtonReauth" xml:space="preserve">
+    <value>再認証</value>
+  </data>
+  <data name="ButtonDisconnect" xml:space="preserve">
+    <value>接続解除</value>
+  </data>
+  <data name="SectionFoldersTitle" xml:space="preserve">
+    <value>3. 対象フォルダ選択（ID / URL 入力またはフォルダ選択）</value>
+  </data>
+  <data name="LabelSourceFolder" xml:space="preserve">
+    <value>コピー元フォルダ ID / URL:</value>
+  </data>
+  <data name="LabelDestFolder" xml:space="preserve">
+    <value>コピー先親フォルダ ID / URL:</value>
+  </data>
+  <data name="LabelResolvedName" xml:space="preserve">
+    <value>フォルダ名:</value>
+  </data>
+  <data name="LabelResolvedPath" xml:space="preserve">
+    <value>フルパス:</value>
+  </data>
+  <data name="ButtonResolveFolder" xml:space="preserve">
+    <value>解決・確認</value>
+  </data>
+  <data name="ButtonBrowseFolder" xml:space="preserve">
+    <value>一覧から選択...</value>
+  </data>
+  <data name="SectionStorageTitle" xml:space="preserve">
+    <value>4. 一時保存領域と転送ポリシー（1 GB = 1,000,000,000 バイト）</value>
+  </data>
+  <data name="LabelTempFolder" xml:space="preserve">
+    <value>一時保存フォルダ:</value>
+  </data>
+  <data name="ButtonBrowseTempFolder" xml:space="preserve">
+    <value>参照...</value>
+  </data>
+  <data name="LabelMaxQuotaGb" xml:space="preserve">
+    <value>最大使用容量 (GB):</value>
+  </data>
+  <data name="LabelParallelism" xml:space="preserve">
+    <value>並列転送数:</value>
+  </data>
+  <data name="LabelOversizePolicy" xml:space="preserve">
+    <value>上限超過ファイル:</value>
+  </data>
+  <data name="LabelConflictPolicy" xml:space="preserve">
+    <value>同名衝突ポリシー:</value>
+  </data>
+  <data name="PolicyOversizeHold" xml:space="preserve">
+    <value>保留して記録（既定・安全優先）</value>
+  </data>
+  <data name="PolicyOversizeChunkedStream" xml:space="preserve">
+    <value>チャンク分割ストリーミング（結合なし・検証付き）</value>
+  </data>
+  <data name="PolicyConflictDistinctName" xml:space="preserve">
+    <value>既存を保持し別名で新規作成（既定）</value>
+  </data>
+  <data name="PolicyConflictHold" xml:space="preserve">
+    <value>既存を保持し保留</value>
+  </data>
+  <data name="LabelDiskFree" xml:space="preserve">
+    <value>実ディスク空き:</value>
+  </data>
+  <data name="LabelTempUsed" xml:space="preserve">
+    <value>使用中容量:</value>
+  </data>
+  <data name="LabelTempReserved" xml:space="preserve">
+    <value>予約中容量:</value>
+  </data>
+  <data name="LabelTempRemaining" xml:space="preserve">
+    <value>残り許容量:</value>
+  </data>
+  <data name="SectionProgressTitle" xml:space="preserve">
+    <value>5. 実行制御と進捗状況</value>
+  </data>
+  <data name="LabelCurrentFile" xml:space="preserve">
+    <value>処理中ファイル:</value>
+  </data>
+  <data name="LabelCurrentPath" xml:space="preserve">
+    <value>相対パス:</value>
+  </data>
+  <data name="LabelDownloadProgress" xml:space="preserve">
+    <value>ダウンロード:</value>
+  </data>
+  <data name="LabelUploadProgress" xml:space="preserve">
+    <value>アップロード:</value>
+  </data>
+  <data name="LabelVerifyProgress" xml:space="preserve">
+    <value>ベリファイ:</value>
+  </data>
+  <data name="LabelOverallProgress" xml:space="preserve">
+    <value>全体進捗:</value>
+  </data>
+  <data name="LabelProcessedCount" xml:space="preserve">
+    <value>処理件数:</value>
+  </data>
+  <data name="LabelVerifiedCount" xml:space="preserve">
+    <value>検証済み:</value>
+  </data>
+  <data name="LabelFailedCount" xml:space="preserve">
+    <value>失敗:</value>
+  </data>
+  <data name="LabelOnHoldCount" xml:space="preserve">
+    <value>保留:</value>
+  </data>
+  <data name="LabelSpeed" xml:space="preserve">
+    <value>転送速度:</value>
+  </data>
+  <data name="LabelEta" xml:space="preserve">
+    <value>残り時間:</value>
+  </data>
+  <data name="ValueUnmeasured" xml:space="preserve">
+    <value>未計測</value>
+  </data>
+  <data name="ButtonScan" xml:space="preserve">
+    <value>スキャン</value>
+  </data>
+  <data name="ButtonStart" xml:space="preserve">
+    <value>開始</value>
+  </data>
+  <data name="ButtonPause" xml:space="preserve">
+    <value>一時停止</value>
+  </data>
+  <data name="ButtonResume" xml:space="preserve">
+    <value>再開</value>
+  </data>
+  <data name="ButtonCancel" xml:space="preserve">
+    <value>中止</value>
+  </data>
+  <data name="ButtonRetryFailed" xml:space="preserve">
+    <value>失敗のみ再試行</value>
+  </data>
+  <data name="ButtonOpenLogs" xml:space="preserve">
+    <value>ログ閲覧</value>
+  </data>
+  <data name="ButtonExportCsv" xml:space="preserve">
+    <value>CSV 出力</value>
+  </data>
+  <data name="StatusReady" xml:space="preserve">
+    <value>待機中</value>
+  </data>
+  <data name="StatusScanning" xml:space="preserve">
+    <value>フォルダ構造をスキャン中...</value>
+  </data>
+  <data name="StatusScanComplete" xml:space="preserve">
+    <value>スキャン完了: フォルダ {0} 件 / 通常ファイル {1} 件（{2}）/ 保留 {3} 件</value>
+  </data>
+  <data name="StatusTransferring" xml:space="preserve">
+    <value>転送・3点検証を実行中...</value>
+  </data>
+  <data name="StatusPaused" xml:space="preserve">
+    <value>一時停止中</value>
+  </data>
+  <data name="StatusCancelling" xml:space="preserve">
+    <value>中止処理中...</value>
+  </data>
+  <data name="StatusDisconnectDone" xml:space="preserve">
+    <value>アカウント接続を解除しました。</value>
+  </data>
+  <data name="StatusCsvExported" xml:space="preserve">
+    <value>CSV ログを出力しました: {0}</value>
+  </data>
+  <data name="ErrorInvalidQuotaGb" xml:space="preserve">
+    <value>一時保存の最大使用容量（GB）には 0 より大きい数値を指定してください。</value>
+  </data>
+  <data name="ErrorInvalidParallelism" xml:space="preserve">
+    <value>並列転送数には 1 以上の整数を指定してください。</value>
+  </data>
+  <data name="ErrorAccountNotAuthenticated" xml:space="preserve">
+    <value>コピー元およびコピー先の両方のアカウントでログインを完了してください。</value>
+  </data>
+  <data name="ErrorFoldersNotResolved" xml:space="preserve">
+    <value>コピー元フォルダおよびコピー先親フォルダを指定して解決してください。</value>
+  </data>
+  <data name="ErrorScanRequired" xml:space="preserve">
+    <value>開始前に「スキャン」を実行し、対象件数・容量・階層を確認してください。</value>
+  </data>
+  <data name="OAuthSetupWindowTitle" xml:space="preserve">
+    <value>Google OAuth 2.0 クライアント設定</value>
+  </data>
+  <data name="OAuthSetupGuideHeader" xml:space="preserve">
+    <value>デスクトップ アプリ用 OAuth クライアント設定手順（API キー単独では認証不可）</value>
+  </data>
+  <data name="OAuthSetupGuideBody" xml:space="preserve">
+    <value>1. Google Cloud Console でプロジェクトを選択し、「Google Drive API」を有効化します。
+2. 「OAuth 同意画面」を構成し、テスト公開状態の場合はコピー元・コピー先の両 Google アカウントをテストユーザーへ追加します。
+3. 「認証情報」→「OAuth クライアント ID を作成」→ アプリケーションの種類「デスクトップ アプリ」を選択します。
+4. ダウンロードした client_secret_*.json を下のボタンから読み込むか、Client ID と Client Secret を直接入力してください。</value>
+  </data>
+  <data name="LabelClientId" xml:space="preserve">
+    <value>Client ID:</value>
+  </data>
+  <data name="LabelClientSecret" xml:space="preserve">
+    <value>Client Secret:</value>
+  </data>
+  <data name="ButtonImportClientJson" xml:space="preserve">
+    <value>client_secret_*.json を読み込む...</value>
+  </data>
+  <data name="ButtonSaveOAuthConfig" xml:space="preserve">
+    <value>暗号化して保存</value>
+  </data>
+  <data name="ButtonCancelDialog" xml:space="preserve">
+    <value>キャンセル</value>
+  </data>
+  <data name="OAuthJsonFilter" xml:space="preserve">
+    <value>Google OAuth JSON (*.json)|*.json|すべてのファイル (*.*)|*.*</value>
+  </data>
+  <data name="FolderPickerWindowTitle" xml:space="preserve">
+    <value>Google Drive フォルダ選択</value>
+  </data>
+  <data name="FolderPickerLoading" xml:space="preserve">
+    <value>フォルダ一覧を取得中...</value>
+  </data>
+  <data name="ButtonSelectFolder" xml:space="preserve">
+    <value>このフォルダを選択</value>
+  </data>
+  <data name="ButtonOpenChildFolder" xml:space="preserve">
+    <value>開く</value>
+  </data>
+  <data name="ButtonUpFolder" xml:space="preserve">
+    <value>上の階層へ</value>
+  </data>
+  <data name="LabelSelectedFolderPath" xml:space="preserve">
+    <value>現在のフォルダ:</value>
+  </data>
+  <data name="PreStartConfirmWindowTitle" xml:space="preserve">
+    <value>コピー開始前確認</value>
+  </data>
+  <data name="PreStartConfirmHeader" xml:space="preserve">
+    <value>以下の内容でコピーを実行します（元データの削除・上書きは行いません）</value>
+  </data>
+  <data name="PreStartLabelSourceAccount" xml:space="preserve">
+    <value>コピー元アカウント:</value>
+  </data>
+  <data name="PreStartLabelDestAccount" xml:space="preserve">
+    <value>コピー先アカウント:</value>
+  </data>
+  <data name="PreStartLabelSourceFolder" xml:space="preserve">
+    <value>コピー元フォルダ:</value>
+  </data>
+  <data name="PreStartLabelDestFolder" xml:space="preserve">
+    <value>コピー先親フォルダ:</value>
+  </data>
+  <data name="PreStartLabelDestHierarchy" xml:space="preserve">
+    <value>作成されるコピー先階層:</value>
+  </data>
+  <data name="PreStartLabelCounts" xml:space="preserve">
+    <value>対象件数:</value>
+  </data>
+  <data name="PreStartLabelTotalSize" xml:space="preserve">
+    <value>通常ファイル合計容量:</value>
+  </data>
+  <data name="PreStartLabelQuotaCap" xml:space="preserve">
+    <value>一時保存容量上限:</value>
+  </data>
+  <data name="ButtonConfirmStart" xml:space="preserve">
+    <value>確認して開始</value>
+  </data>
+  <data name="PreStartHierarchyFormat" xml:space="preserve">
+    <value>{0} / {1} / ...</value>
+  </data>
+  <data name="PreStartCountsFormat" xml:space="preserve">
+    <value>フォルダ {0} 件 / 通常ファイル {1} 件 / 事前保留 {2} 件</value>
+  </data>
+  <data name="LogViewerWindowTitle" xml:space="preserve">
+    <value>転送ログ・検証結果一覧</value>
+  </data>
+  <data name="LabelSearchFilter" xml:space="preserve">
+    <value>検索:</value>
+  </data>
+  <data name="LabelStateFilter" xml:space="preserve">
+    <value>状態:</value>
+  </data>
+  <data name="FilterAllStates" xml:space="preserve">
+    <value>すべて</value>
+  </data>
+  <data name="ColTimestamp" xml:space="preserve">
+    <value>更新時刻</value>
+  </data>
+  <data name="ColFileName" xml:space="preserve">
+    <value>ファイル名</value>
+  </data>
+  <data name="ColSourcePath" xml:space="preserve">
+    <value>元相対パス</value>
+  </data>
+  <data name="ColDestName" xml:space="preserve">
+    <value>コピー先名</value>
+  </data>
+  <data name="ColSize" xml:space="preserve">
+    <value>サイズ</value>
+  </data>
+  <data name="ColChecksumMethod" xml:space="preserve">
+    <value>検証方式</value>
+  </data>
+  <data name="ColState" xml:space="preserve">
+    <value>状態</value>
+  </data>
+  <data name="ColRetryCount" xml:space="preserve">
+    <value>再試行</value>
+  </data>
+  <data name="ColMessage" xml:space="preserve">
+    <value>詳細・保留/エラー理由</value>
+  </data>
+  <data name="ButtonCloseDialog" xml:space="preserve">
+    <value>閉じる</value>
+  </data>
+  <data name="StatePending" xml:space="preserve">
+    <value>待機中</value>
+  </data>
+  <data name="StateInProgress" xml:space="preserve">
+    <value>処理中</value>
+  </data>
+  <data name="StateVerified" xml:space="preserve">
+    <value>検証済み</value>
+  </data>
+  <data name="StateFailed" xml:space="preserve">
+    <value>失敗</value>
+  </data>
+  <data name="StateOnHold" xml:space="preserve">
+    <value>保留・対象外</value>
+  </data>
+  <data name="StateCancelled" xml:space="preserve">
+    <value>中止</value>
+  </data>
+  <data name="StatusResumableJobFound" xml:space="preserve">
+    <value>前回の未完了ジョブを復元しました（{0} / 検証済み {1} 件 / 失敗・未完了 {2} 件）。「再開」または「失敗のみ再試行」で続行できます。</value>
+  </data>
+  <data name="DialogErrorTitle" xml:space="preserve">
+    <value>DriveCopy - エラー</value>
+  </data>
+  <data name="DialogInfoTitle" xml:space="preserve">
+    <value>DriveCopy - 情報</value>
+  </data>
+  <data name="DialogWarningTitle" xml:space="preserve">
+    <value>DriveCopy - 警告</value>
+  </data>
+  <data name="DialogSelectTempFolderTitle" xml:space="preserve">
+    <value>一時保存フォルダを選択</value>
+  </data>
+  <data name="CsvSaveFilter" xml:space="preserve">
+    <value>CSV ファイル (*.csv)|*.csv|すべてのファイル (*.*)|*.*</value>
+  </data>
+  <data name="CountPairFormat" xml:space="preserve">
+    <value>{0} / {1}</value>
+  </data>
+  <data name="PercentFormat" xml:space="preserve">
+    <value>{0:F1}%</value>
+  </data>
+  <data name="SpeedFormat" xml:space="preserve">
+    <value>{0}/秒</value>
+  </data>
+  <data name="QuotaCapFormat" xml:space="preserve">
+    <value>{0:F2} GB ({1:N0} バイト)</value>
+  </data>
+  <data name="LabelDownloadSpeed" xml:space="preserve">
+    <value>ダウンロード速度:</value>
+  </data>
+  <data name="LabelUploadSpeed" xml:space="preserve">
+    <value>アップロード速度:</value>
+  </data>
+  <data name="LabelVerifySpeed" xml:space="preserve">
+    <value>ベリファイ速度:</value>
+  </data>
+  <data name="LabelEffectiveSpeed" xml:space="preserve">
+    <value>全体実効速度:</value>
+  </data>
+  <data name="LabelElapsed" xml:space="preserve">
+    <value>経過時間:</value>
+  </data>
+  <data name="LabelByteProgress" xml:space="preserve">
+    <value>容量進捗:</value>
+  </data>
+  <data name="LabelItemProgress" xml:space="preserve">
+    <value>件数進捗:</value>
+  </data>
+  <data name="LabelActiveWaitingCounts" xml:space="preserve">
+    <value>実行/待機:</value>
+  </data>
+  <data name="ActiveWaitingFormat" xml:space="preserve">
+    <value>実行中 {0} / 待機 {1}</value>
+  </data>
+  <data name="ByteProgressFormat" xml:space="preserve">
+    <value>{0} / {1} ({2:F1}%)</value>
+  </data>
+  <data name="ItemProgressFormat" xml:space="preserve">
+    <value>{0} / {1} ({2:F1}%)</value>
+  </data>
+  <data name="ValueMeasuring" xml:space="preserve">
+    <value>計測中</value>
+  </data>
+  <data name="ErrorInvalidParallelismRange" xml:space="preserve">
+    <value>ダウンロード・アップロード・ベリファイの各並列数は 1 ～ 10 の整数で指定してください。</value>
+  </data>
+  <data name="LabelActiveTransfers" xml:space="preserve">
+    <value>実行中のファイル状況:</value>
+  </data>
+  <data name="ColActiveStage" xml:space="preserve">
+    <value>段階</value>
+  </data>
+  <data name="ColActiveProgress" xml:space="preserve">
+    <value>進捗</value>
+  </data>
+  <data name="ColActiveSpeed" xml:space="preserve">
+    <value>速度</value>
+  </data>
+  <data name="StageWaitingQuota" xml:space="preserve">
+    <value>容量予約待ち</value>
+  </data>
+  <data name="StageDownloading" xml:space="preserve">
+    <value>ダウンロード中</value>
+  </data>
+  <data name="StageVerifyingDownload" xml:space="preserve">
+    <value>DL検証中</value>
+  </data>
+  <data name="StageUploading" xml:space="preserve">
+    <value>アップロード中</value>
+  </data>
+  <data name="StageVerifyingDestination" xml:space="preserve">
+    <value>先検証中</value>
+  </data>
+  <data name="StageCompleted" xml:space="preserve">
+    <value>完了</value>
+  </data>
+  <data name="ColDownloadDuration" xml:space="preserve">
+    <value>DL時間</value>
+  </data>
+  <data name="ColAvgDownloadSpeed" xml:space="preserve">
+    <value>平均DL速度</value>
+  </data>
+  <data name="ColUploadDuration" xml:space="preserve">
+    <value>UL時間</value>
+  </data>
+  <data name="ColAvgUploadSpeed" xml:space="preserve">
+    <value>平均UL速度</value>
+  </data>
+  <data name="ColVerifyDuration" xml:space="preserve">
+    <value>検証時間</value>
+  </data>
+  <data name="ColWaitDuration" xml:space="preserve">
+    <value>待機時間</value>
+  </data>
+  <data name="ColTotalDuration" xml:space="preserve">
+    <value>総処理時間</value>
+  </data>
+  <data name="MenuView" xml:space="preserve">
+    <value>表示(_V)</value>
+  </data>
+  <data name="MenuTheme" xml:space="preserve">
+    <value>テーマ(_T)</value>
+  </data>
+  <data name="MenuThemeSystem" xml:space="preserve">
+    <value>Windows設定に連動</value>
+  </data>
+  <data name="MenuThemeLight" xml:space="preserve">
+    <value>ライトモード</value>
+  </data>
+  <data name="MenuThemeDark" xml:space="preserve">
+    <value>ダークモード</value>
+  </data>
+  <data name="MenuHelp" xml:space="preserve">
+    <value>ヘルプ(_H)</value>
+  </data>
+  <data name="MenuUserManual" xml:space="preserve">
+    <value>操作マニュアル(_M)</value>
+  </data>
+  <data name="MenuAbout" xml:space="preserve">
+    <value>バージョン情報(_A)</value>
+  </data>
+  <data name="ButtonOk" xml:space="preserve">
+    <value>OK</value>
+  </data>
+  <data name="ValueNotDefined" xml:space="preserve">
+    <value>未定義</value>
+  </data>
+  <data name="AppSummaryText" xml:space="preserve">
+    <value>異なる個人用 Google Drive アカウント間で、一時保存容量上限と3点SHA-256検証を厳守しながら安全にフォルダとファイルを新規コピーする Windows 11 向けアプリケーションです。</value>
+  </data>
+  <data name="AboutWindowTitle" xml:space="preserve">
+    <value>バージョン情報</value>
+  </data>
+  <data name="AboutLabelVersion" xml:space="preserve">
+    <value>バージョン:</value>
+  </data>
+  <data name="AboutLabelDeveloper" xml:space="preserve">
+    <value>開発者:</value>
+  </data>
+  <data name="AboutLabelCopyright" xml:space="preserve">
+    <value>著作権:</value>
+  </data>
+  <data name="AboutLabelRuntime" xml:space="preserve">
+    <value>実行環境:</value>
+  </data>
+  <data name="AboutLabelLibraries" xml:space="preserve">
+    <value>使用ライブラリ・ライセンス:</value>
+  </data>
+  <data name="AboutVersionFormat" xml:space="preserve">
+    <value>v{0}</value>
+  </data>
+  <data name="AboutRuntimeFormat" xml:space="preserve">
+    <value>{0} / {1} ({2})</value>
+  </data>
+  <data name="AboutLibraryEntryFormat" xml:space="preserve">
+    <value>{0} ({1}) — {2}</value>
+  </data>
+  <data name="UserManualWindowTitle" xml:space="preserve">
+    <value>DriveCopy 操作マニュアル</value>
+  </data>
+  <data name="UserManualLabelSections" xml:space="preserve">
+    <value>目次（セクション）</value>
+  </data>
+  <data name="UserManualLabelSearch" xml:space="preserve">
+    <value>キーワード検索:</value>
+  </data>
+  <data name="UserManualMatchCountFormat" xml:space="preserve">
+    <value>表示セクション: {0} 件</value>
+  </data>
+  <data name="UserManualNoMatchText" xml:space="preserve">
+    <value>該当するセクションが見つかりませんでした。検索語を変更してください。</value>
+  </data>
+  <data name="UserManualLoadErrorText" xml:space="preserve">
+    <value>内蔵マニュアルの読み込みに失敗しました。</value>
+  </data>
+  <data name="MessageBadgeInfo" xml:space="preserve">
+    <value>情報</value>
+  </data>
+  <data name="MessageBadgeWarning" xml:space="preserve">
+    <value>警告</value>
+  </data>
+  <data name="MessageBadgeError" xml:space="preserve">
+    <value>エラー</value>
+  </data>
+  <data name="ValueUnprocessed" xml:space="preserve">
+    <value>未処理</value>
+  </data>
+  <data name="SectionScanSummaryTitle" xml:space="preserve">
+    <value>スキャン結果</value>
+  </data>
+  <data name="ScanStatusNotScanned" xml:space="preserve">
+    <value>未スキャン</value>
+  </data>
+  <data name="ScanStatusScanning" xml:space="preserve">
+    <value>スキャン中...</value>
+  </data>
+  <data name="ScanStatusCompleted" xml:space="preserve">
+    <value>スキャン済み</value>
+  </data>
+  <data name="ScanStatusRescanRequired" xml:space="preserve">
+    <value>設定変更により再スキャンが必要</value>
+  </data>
+  <data name="ScanStatusFailed" xml:space="preserve">
+    <value>スキャン失敗・再スキャンが必要</value>
+  </data>
+  <data name="StatusScanCompletedWaiting" xml:space="preserve">
+    <value>スキャン完了・コピー開始待ち</value>
+  </data>
+  <data name="ScanLabelTargetFolder" xml:space="preserve">
+    <value>対象フォルダ:</value>
+  </data>
+  <data name="ScanLabelFolderCount" xml:space="preserve">
+    <value>フォルダ数:</value>
+  </data>
+  <data name="ScanLabelBinaryFileCount" xml:space="preserve">
+    <value>通常ファイル数:</value>
+  </data>
+  <data name="ScanLabelTotalItemCount" xml:space="preserve">
+    <value>合計対象件数:</value>
+  </data>
+  <data name="ScanLabelTotalBytes" xml:space="preserve">
+    <value>合計容量:</value>
+  </data>
+  <data name="ScanLabelHoldCount" xml:space="preserve">
+    <value>保留件数:</value>
+  </data>
+  <data name="ScanCountFormat" xml:space="preserve">
+    <value>{0:N0} 件</value>
+  </data>
+  <data name="ScanTotalCountFormat" xml:space="preserve">
+    <value>{0:N0} 件（フォルダ＋ファイル＋保留）</value>
+  </data>
+  <data name="ScanNotAvailable" xml:space="preserve">
+    <value>-</value>
+  </data>
+  <data name="LabelCurrentStatusHeader" xml:space="preserve">
+    <value>現在の状態</value>
+  </data>
+  <data name="ProcessStateWaitingScan" xml:space="preserve">
+    <value>スキャン待ち</value>
+  </data>
+  <data name="ProcessStateRescanRequired" xml:space="preserve">
+    <value>設定変更により再スキャンが必要</value>
+  </data>
+  <data name="ProcessStateScanning" xml:space="preserve">
+    <value>フォルダ構造をスキャン中…</value>
+  </data>
+  <data name="ProcessStateScanCompleted" xml:space="preserve">
+    <value>スキャン完了・コピー開始待ち</value>
+  </data>
+  <data name="ProcessStateCopying" xml:space="preserve">
+    <value>コピー実行中</value>
+  </data>
+  <data name="ProcessStatePaused" xml:space="preserve">
+    <value>一時停止中</value>
+  </data>
+  <data name="ProcessStateResuming" xml:space="preserve">
+    <value>コピー再開中</value>
+  </data>
+  <data name="ProcessStateCancelling" xml:space="preserve">
+    <value>中止処理中</value>
+  </data>
+  <data name="ProcessStateCancelled" xml:space="preserve">
+    <value>コピー中止</value>
+  </data>
+  <data name="ProcessStateRetryingFailed" xml:space="preserve">
+    <value>失敗したファイルを再試行中</value>
+  </data>
+  <data name="ProcessStateCompletedVerified" xml:space="preserve">
+    <value>コピー・検証完了</value>
+  </data>
+  <data name="ProcessStateCompletedCheckLogs" xml:space="preserve">
+    <value>処理完了・ログを確認</value>
+  </data>
+  <data name="ProcessStateErrorCheckLogs" xml:space="preserve">
+    <value>エラー発生・ログを確認</value>
+  </data>
+  <data name="WarningIconGlyph" xml:space="preserve">
+    <value>⚠</value>
+  </data>
+  <data name="LongTransferWarningTitle" xml:space="preserve">
+    <value>長時間の転送に関する注意</value>
+  </data>
+  <data name="LongTransferWarningBody" xml:space="preserve">
+    <value>この作業には長時間かかる可能性があります。
+電源ケーブルを接続し、転送が完了するまでPCがスリープ状態に移行しないよう、電源設定を変更することをお勧めします。</value>
+  </data>
+  <data name="PreStartLabelEstimatedDuration" xml:space="preserve">
+    <value>推定所要時間:</value>
+  </data>
+  <data name="PreStartEstimatedDurationFormat" xml:space="preserve">
+    <value>約 {0}（過去実績に基づく推定値・実際の時間を保証するものではありません）</value>
+  </data>
+  <data name="PreStartEstimatedDurationUnknown" xml:space="preserve">
+    <value>転送開始後に計測（推定値なし）</value>
+  </data>
+  <data name="PreStartGeneralPowerNotice" xml:space="preserve">
+    <value>長時間転送になる場合は、電源ケーブルを接続し、PC がスリープ状態に移行しないよう電源設定を確認することをお勧めします。</value>
+  </data>
+  <data name="MainEstimatedDurationFormat" xml:space="preserve">
+    <value>推定所要時間: 約 {0}（推定値）</value>
+  </data>
+  <data name="FatalErrorDialogTitle" xml:space="preserve">
+    <value>DriveCopy - 予期しないエラー</value>
+  </data>
+  <data name="FatalErrorDialogBodyFormat" xml:space="preserve">
+    <value>予期しないエラーが発生したため、安全のためアプリケーションを終了します。
+実行中だった転送処理はキャンセルを要求しました。再起動後に未完了ジョブの再開・失敗項目の再試行が可能です。
+
+詳細ログ保存先:
+{0}</value>
+  </data>
+  <data name="ErrorWindowLoadFormat" xml:space="preserve">
+    <value>画面の初期化中にエラーが発生しました: {0}</value>
+  </data>
+  <data name="LabelDownloadParallelism" xml:space="preserve">
+    <value>ダウンロード並列数 (1-10):</value>
+  </data>
+  <data name="LabelUploadParallelism" xml:space="preserve">
+    <value>アップロード並列数 (1-10):</value>
+  </data>
+  <data name="LabelVerifyParallelism" xml:space="preserve">
+    <value>ベリファイ並列数 (1-10):</value>
+  </data>
+  <data name="PreStartLabelParallelism" xml:space="preserve">
+    <value>工程別並列数:</value>
+  </data>
+  <data name="PreStartParallelismFormat" xml:space="preserve">
+    <value>ダウンロード {0} / アップロード {1} / ベリファイ {2}</value>
+  </data>
+  <data name="ScanFolderWithSubCountFormat" xml:space="preserve">
+    <value>{0:N0} 件（配下サブ {1:N0} 件）</value>
+  </data>
+  <data name="ScanSpecialBreakdownLabel" xml:space="preserve">
+    <value>特殊・対象外内訳:</value>
+  </data>
+  <data name="ScanSpecialBreakdownFormat" xml:space="preserve">
+    <value>Google独自 {0:N0} / ショートカット {1:N0} / 制限・不明・特殊 {2:N0} / 取得失敗 {3:N0}</value>
+  </data>
+  <data name="LabelStageDownloadActivity" xml:space="preserve">
+    <value>DL 稼働:</value>
+  </data>
+  <data name="LabelStageUploadActivity" xml:space="preserve">
+    <value>UL 稼働:</value>
+  </data>
+  <data name="LabelStageVerifyActivity" xml:space="preserve">
+    <value>検証稼働:</value>
+  </data>
+  <data name="StageActivityFormat" xml:space="preserve">
+    <value>実行中 {0} / {1}（待機 {2}）</value>
+  </data>
+  <data name="StageActivityThrottledFormat" xml:space="preserve">
+    <value>実行中 {0} / 実効{1}（設定{2}・待機 {3}）</value>
+  </data>
+  <data name="ApiThrottlingBannerFormat" xml:space="preserve">
+    <value>API 負荷制御中: 実効並列 DL {0} / UL {1} / 検証 {2}（制御 {3}回 / 再試行 {4}回）</value>
+  </data>
+  <data name="ActiveStageRetryingSuffix" xml:space="preserve">
+    <value> [再試行/負荷待機中]</value>
+  </data>
+  <data name="ButtonCompareStructure" xml:space="preserve">
+    <value>構造比較</value>
+  </data>
+  <data name="StructureComparisonWindowTitle" xml:space="preserve">
+    <value>DriveCopy - コピー元・コピー先 構造比較</value>
+  </data>
+  <data name="ComparisonFilterLabel" xml:space="preserve">
+    <value>比較結果:</value>
+  </data>
+  <data name="ComparisonSearchLabel" xml:space="preserve">
+    <value>検索:</value>
+  </data>
+  <data name="ComparisonSummaryFormat" xml:space="preserve">
+    <value>元フォルダ {0:N0} / 元ファイル {1:N0} ({2}) / 先フォルダ {3:N0} / 先ファイル {4:N0} ({5}) | 一致 {6:N0} / 別名 {7:N0} / 保留 {8:N0} / 失敗 {9:N0} / 未コピー {10:N0} / 不一致 {11:N0} / 重複疑い {12:N0}</value>
+  </data>
+  <data name="ComparisonExportCsvButton" xml:space="preserve">
+    <value>比較結果 CSV 出力</value>
+  </data>
+  <data name="ComparisonCsvSaveFilter" xml:space="preserve">
+    <value>CSV ファイル (*.csv)|*.csv|すべてのファイル (*.*)|*.*</value>
+  </data>
+  <data name="StatusComparisonCsvExported" xml:space="preserve">
+    <value>構造比較 CSV を出力しました: {0}</value>
+  </data>
+  <data name="ComparisonFilterAll" xml:space="preserve">
+    <value>すべて</value>
+  </data>
+  <data name="ComparisonFilterMatched" xml:space="preserve">
+    <value>一致（検証済み）</value>
+  </data>
+  <data name="ComparisonFilterRenamed" xml:space="preserve">
+    <value>別名作成</value>
+  </data>
+  <data name="ComparisonFilterExcluded" xml:space="preserve">
+    <value>対象外・保留</value>
+  </data>
+  <data name="ComparisonFilterFailed" xml:space="preserve">
+    <value>エラー・取得失敗</value>
+  </data>
+  <data name="ComparisonFilterMissing" xml:space="preserve">
+    <value>未コピー</value>
+  </data>
+  <data name="ComparisonFilterMismatch" xml:space="preserve">
+    <value>不一致</value>
+  </data>
+  <data name="ComparisonFilterDuplicateOrExtra" xml:space="preserve">
+    <value>重複・追加項目あり</value>
+  </data>
+  <data name="ColCompOutcome" xml:space="preserve">
+    <value>比較結果</value>
+  </data>
+  <data name="ColCompCategory" xml:space="preserve">
+    <value>分類</value>
+  </data>
+  <data name="ColCompMimeType" xml:space="preserve">
+    <value>MIMEタイプ</value>
+  </data>
+  <data name="ColCompSourcePath" xml:space="preserve">
+    <value>コピー元相対パス</value>
+  </data>
+  <data name="ColCompDestPath" xml:space="preserve">
+    <value>コピー先相対パス</value>
+  </data>
+  <data name="ColCompSourceSize" xml:space="preserve">
+    <value>元サイズ</value>
+  </data>
+  <data name="ColCompDestSize" xml:space="preserve">
+    <value>先サイズ</value>
+  </data>
+  <data name="ColCompChecksumMethod" xml:space="preserve">
+    <value>検証方式</value>
+  </data>
+  <data name="ColCompSourceId" xml:space="preserve">
+    <value>元ID</value>
+  </data>
+  <data name="ColCompDestId" xml:space="preserve">
+    <value>先ID</value>
+  </data>
+  <data name="ColCompDetail" xml:space="preserve">
+    <value>詳細</value>
+  </data>
+  <data name="FolderPickerTitleSource" xml:space="preserve">
+    <value>コピー元フォルダの選択</value>
+  </data>
+  <data name="FolderPickerTitleDestination" xml:space="preserve">
+    <value>コピー先フォルダの選択</value>
+  </data>
+  <data name="ButtonRefreshFolder" xml:space="preserve">
+    <value>再読込</value>
+  </data>
+  <data name="FolderPickerEmptyLeafHint" xml:space="preserve">
+    <value>このフォルダ内にサブフォルダはありません。「このフォルダを選択」で確定できます。</value>
+  </data>
+  <data name="FolderPickerSourceRootHint" xml:space="preserve">
+    <value>コピー元のマイドライブ直下は選択できません。コピー対象のサブフォルダを開いて選択してください。</value>
+  </data>
+  <data name="FolderPickerDestRootHint" xml:space="preserve">
+    <value>マイドライブ直下を選択するか、サブフォルダを開いて「このフォルダを選択」を押してください。</value>
+  </data>
+  <data name="FolderPickerLoadErrorFormat" xml:space="preserve">
+    <value>フォルダ一覧の取得に失敗しました: {0}</value>
+  </data>
+  <data name="ErrorSourceCannotSelectRoot" xml:space="preserve">
+    <value>コピー元にはマイドライブ直下（ルート）を指定できません。コピー対象のサブフォルダを選択してください。</value>
+  </data>
+  <data name="LabelNewFolderName" xml:space="preserve">
+    <value>新規フォルダ名:</value>
+  </data>
+  <data name="ButtonCreateNewFolder" xml:space="preserve">
+    <value>新規作成</value>
+  </data>
+  <data name="FolderPickerCreatingFolder" xml:space="preserve">
+    <value>新しいフォルダを作成中...</value>
+  </data>
+  <data name="FolderPickerCreatedSuccessFormat" xml:space="preserve">
+    <value>フォルダ「{0}」を作成しました。</value>
+  </data>
+  <data name="ErrorNewFolderNameEmpty" xml:space="preserve">
+    <value>新しいフォルダ名を入力してください。</value>
+  </data>
+  <data name="WarningDuplicateFolderExistsFormat" xml:space="preserve">
+    <value>同じ名前のフォルダ「{0}」が既に存在するため、作成を中止しました。</value>
+  </data>
+</root>

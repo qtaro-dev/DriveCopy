@@ -1,0 +1,710 @@
+<Window x:Class="DriveCopy.App.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:res="clr-namespace:DriveCopy.App.Resources"
+        xmlns:vm="clr-namespace:DriveCopy.App.ViewModels"
+        Title="{x:Static res:UiStrings.AppTitle}"
+        Icon="pack://application:,,,/DriveCopy;component/Assets/DriveCopy.ico"
+        Style="{StaticResource AppWindowStyle}"
+        Width="1040"
+        Height="860"
+        MinWidth="860"
+        MinHeight="680"
+        WindowStartupLocation="CenterScreen">
+    <DockPanel Background="{DynamicResource AppBackgroundBrush}" SnapsToDevicePixels="True">
+        <Menu DockPanel.Dock="Top">
+            <MenuItem Header="{x:Static res:UiStrings.MenuView}">
+                <MenuItem Header="{x:Static res:UiStrings.MenuTheme}">
+                    <MenuItem Header="{x:Static res:UiStrings.MenuThemeSystem}"
+                              IsCheckable="True"
+                              IsChecked="{Binding IsThemeSystem, Mode=OneWay}"
+                              Command="{Binding SetSystemThemeCommand}" />
+                    <MenuItem Header="{x:Static res:UiStrings.MenuThemeLight}"
+                              IsCheckable="True"
+                              IsChecked="{Binding IsThemeLight, Mode=OneWay}"
+                              Command="{Binding SetLightThemeCommand}" />
+                    <MenuItem Header="{x:Static res:UiStrings.MenuThemeDark}"
+                              IsCheckable="True"
+                              IsChecked="{Binding IsThemeDark, Mode=OneWay}"
+                              Command="{Binding SetDarkThemeCommand}" />
+                </MenuItem>
+            </MenuItem>
+            <MenuItem Header="{x:Static res:UiStrings.MenuHelp}">
+                <MenuItem Header="{x:Static res:UiStrings.MenuUserManual}"
+                          Command="{Binding OpenUserManualCommand}" />
+                <MenuItem Header="{x:Static res:UiStrings.MenuAbout}"
+                          Command="{Binding OpenAboutCommand}" />
+            </MenuItem>
+        </Menu>
+
+        <ScrollViewer Background="{DynamicResource AppBackgroundBrush}" SnapsToDevicePixels="True" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+            <StackPanel Margin="18">
+                <!-- Header -->
+                <StackPanel Margin="0,0,0,14">
+                    <TextBlock Text="{x:Static res:UiStrings.AppTitle}" FontSize="20" FontWeight="Bold" />
+                    <TextBlock Text="{x:Static res:UiStrings.AppSubtitle}" Foreground="{DynamicResource MutedTextBrush}" Margin="0,2,0,0" />
+                </StackPanel>
+
+                <!-- 1. OAuth Configuration -->
+                <Border Style="{StaticResource CardBorderStyle}">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel Grid.Column="0">
+                            <TextBlock Text="{x:Static res:UiStrings.SectionOAuthTitle}" Style="{StaticResource SectionHeaderStyle}" Margin="0,0,0,4" />
+                            <TextBlock Text="{Binding OAuthConfigStatusText}" Foreground="{DynamicResource MutedTextBrush}" />
+                        </StackPanel>
+                    <Button Grid.Column="1"
+                            Content="{x:Static res:UiStrings.ButtonConfigureOAuth}"
+                            Command="{Binding ConfigureOAuthCommand}"
+                            VerticalAlignment="Center"
+                            Margin="0" />
+                </Grid>
+            </Border>
+
+            <!-- 2. Accounts -->
+            <Border Style="{StaticResource CardBorderStyle}">
+                <StackPanel>
+                    <TextBlock Text="{x:Static res:UiStrings.SectionAccountsTitle}" Style="{StaticResource SectionHeaderStyle}" />
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="12" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+
+                        <!-- Source Account -->
+                        <Border Grid.Column="0" Style="{StaticResource SubCardBorderStyle}">
+                            <StackPanel>
+                                <TextBlock Text="{x:Static res:UiStrings.SourceAccountHeader}" FontWeight="SemiBold" Margin="0,0,0,6" />
+                                <TextBlock Text="{Binding SourceAccountDisplay}" Margin="0,0,0,10" TextWrapping="Wrap" />
+                                <StackPanel Orientation="Horizontal">
+                                    <Button Content="{x:Static res:UiStrings.ButtonLogin}" Command="{Binding AuthenticateSourceCommand}" Style="{StaticResource PrimaryButtonStyle}" />
+                                    <Button Content="{x:Static res:UiStrings.ButtonReauth}" Command="{Binding ReauthSourceCommand}" />
+                                    <Button Content="{x:Static res:UiStrings.ButtonDisconnect}" Command="{Binding DisconnectSourceCommand}" Style="{StaticResource DangerButtonStyle}" Margin="0" />
+                                </StackPanel>
+                            </StackPanel>
+                        </Border>
+
+                        <!-- Destination Account -->
+                        <Border Grid.Column="2" Style="{StaticResource SubCardBorderStyle}">
+                            <StackPanel>
+                                <TextBlock Text="{x:Static res:UiStrings.DestAccountHeader}" FontWeight="SemiBold" Margin="0,0,0,6" />
+                                <TextBlock Text="{Binding DestAccountDisplay}" Margin="0,0,0,10" TextWrapping="Wrap" />
+                                <StackPanel Orientation="Horizontal">
+                                    <Button Content="{x:Static res:UiStrings.ButtonLogin}" Command="{Binding AuthenticateDestCommand}" Style="{StaticResource PrimaryButtonStyle}" />
+                                    <Button Content="{x:Static res:UiStrings.ButtonReauth}" Command="{Binding ReauthDestCommand}" />
+                                    <Button Content="{x:Static res:UiStrings.ButtonDisconnect}" Command="{Binding DisconnectDestCommand}" Style="{StaticResource DangerButtonStyle}" Margin="0" />
+                                </StackPanel>
+                            </StackPanel>
+                        </Border>
+                    </Grid>
+
+                    <Border Background="{DynamicResource WarningBgBrush}"
+                            Padding="10,6"
+                            CornerRadius="4"
+                            Margin="0,10,0,0">
+                        <Border.Style>
+                            <Style TargetType="Border">
+                                <Setter Property="Visibility" Value="Visible" />
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding AccountWarningText}" Value="">
+                                        <Setter Property="Visibility" Value="Collapsed" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Border.Style>
+                        <TextBlock Text="{Binding AccountWarningText}" Foreground="{DynamicResource WarningTextBrush}" FontWeight="SemiBold" TextWrapping="Wrap" />
+                    </Border>
+                </StackPanel>
+            </Border>
+
+            <!-- 3. Folder Selection -->
+            <Border Style="{StaticResource CardBorderStyle}">
+                <StackPanel>
+                    <TextBlock Text="{x:Static res:UiStrings.SectionFoldersTitle}" Style="{StaticResource SectionHeaderStyle}" />
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="170" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                        </Grid.RowDefinitions>
+
+                        <!-- Source Folder -->
+                        <TextBlock Grid.Row="0" Grid.Column="0" Text="{x:Static res:UiStrings.LabelSourceFolder}" Style="{StaticResource FieldLabelStyle}" />
+                        <TextBox Grid.Row="0" Grid.Column="1" Text="{Binding SourceFolderInput, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,8,0" />
+                        <Button Grid.Row="0" Grid.Column="2" Content="{x:Static res:UiStrings.ButtonResolveFolder}" Command="{Binding ResolveSourceFolderCommand}" />
+                        <Button Grid.Row="0" Grid.Column="3" Content="{x:Static res:UiStrings.ButtonBrowseFolder}" Command="{Binding BrowseSourceFolderCommand}" Margin="0" />
+
+                        <StackPanel Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="3" Orientation="Horizontal" Margin="0,4,0,10">
+                            <TextBlock Text="{x:Static res:UiStrings.LabelResolvedName}" Style="{StaticResource FieldLabelStyle}" />
+                            <TextBlock Text="{Binding SourceFolderResolvedName}" FontWeight="SemiBold" Margin="0,0,16,0" />
+                            <TextBlock Text="{x:Static res:UiStrings.LabelResolvedPath}" Style="{StaticResource FieldLabelStyle}" />
+                            <TextBlock Text="{Binding SourceFolderResolvedPath}" Foreground="{DynamicResource MutedTextBrush}" TextTrimming="CharacterEllipsis" />
+                        </StackPanel>
+
+                        <!-- Destination Folder -->
+                        <TextBlock Grid.Row="2" Grid.Column="0" Text="{x:Static res:UiStrings.LabelDestFolder}" Style="{StaticResource FieldLabelStyle}" />
+                        <TextBox Grid.Row="2" Grid.Column="1" Text="{Binding DestFolderInput, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,8,0" />
+                        <Button Grid.Row="2" Grid.Column="2" Content="{x:Static res:UiStrings.ButtonResolveFolder}" Command="{Binding ResolveDestFolderCommand}" />
+                        <Button Grid.Row="2" Grid.Column="3" Content="{x:Static res:UiStrings.ButtonBrowseFolder}" Command="{Binding BrowseDestFolderCommand}" Margin="0" />
+
+                        <StackPanel Grid.Row="3" Grid.Column="1" Grid.ColumnSpan="3" Orientation="Horizontal" Margin="0,4,0,0">
+                            <TextBlock Text="{x:Static res:UiStrings.LabelResolvedName}" Style="{StaticResource FieldLabelStyle}" />
+                            <TextBlock Text="{Binding DestFolderResolvedName}" FontWeight="SemiBold" Margin="0,0,16,0" />
+                            <TextBlock Text="{x:Static res:UiStrings.LabelResolvedPath}" Style="{StaticResource FieldLabelStyle}" />
+                            <TextBlock Text="{Binding DestFolderResolvedPath}" Foreground="{DynamicResource MutedTextBrush}" TextTrimming="CharacterEllipsis" />
+                        </StackPanel>
+                    </Grid>
+                </StackPanel>
+            </Border>
+
+            <!-- 4. Temp Storage & Transfer Policies -->
+            <Border Style="{StaticResource CardBorderStyle}">
+                <StackPanel>
+                    <TextBlock Text="{x:Static res:UiStrings.SectionStorageTitle}" Style="{StaticResource SectionHeaderStyle}" />
+                    <Grid Margin="0,0,0,10">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="150" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Grid.Column="0" Text="{x:Static res:UiStrings.LabelTempFolder}" Style="{StaticResource FieldLabelStyle}" />
+                        <TextBox Grid.Column="1" Text="{Binding TempFolderPath, UpdateSourceTrigger=PropertyChanged}" IsEnabled="{Binding IsIdle}" Margin="0,0,8,0" />
+                        <Button Grid.Column="2" Content="{x:Static res:UiStrings.ButtonBrowseTempFolder}" Command="{Binding BrowseTempFolderCommand}" Margin="0" />
+                    </Grid>
+
+                    <Grid Margin="0,0,0,10">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="150" />
+                            <ColumnDefinition Width="110" />
+                            <ColumnDefinition Width="140" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Grid.Column="0" Text="{x:Static res:UiStrings.LabelMaxQuotaGb}" Style="{StaticResource FieldLabelStyle}" />
+                        <TextBox Grid.Column="1" Text="{Binding MaxQuotaGbText, UpdateSourceTrigger=PropertyChanged}" IsEnabled="{Binding IsIdle}" Margin="0,0,16,0" />
+
+                        <TextBlock Grid.Column="2" Text="{x:Static res:UiStrings.LabelOversizePolicy}" Style="{StaticResource FieldLabelStyle}" />
+                        <ComboBox Grid.Column="3" ItemsSource="{Binding OversizePolicyOptions}" SelectedItem="{Binding SelectedOversizePolicy}" DisplayMemberPath="DisplayName" IsEnabled="{Binding IsIdle}" />
+                    </Grid>
+
+                    <Grid Margin="0,0,0,10">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel Grid.Column="0" Orientation="Horizontal" Margin="0,0,10,0">
+                            <TextBlock Text="{x:Static res:UiStrings.LabelDownloadParallelism}" Style="{StaticResource FieldLabelStyle}" />
+                            <TextBox Width="52" Text="{Binding DownloadParallelismText, UpdateSourceTrigger=PropertyChanged}" IsEnabled="{Binding IsIdle}" />
+                        </StackPanel>
+                        <StackPanel Grid.Column="1" Orientation="Horizontal" Margin="0,0,10,0">
+                            <TextBlock Text="{x:Static res:UiStrings.LabelUploadParallelism}" Style="{StaticResource FieldLabelStyle}" />
+                            <TextBox Width="52" Text="{Binding UploadParallelismText, UpdateSourceTrigger=PropertyChanged}" IsEnabled="{Binding IsIdle}" />
+                        </StackPanel>
+                        <StackPanel Grid.Column="2" Orientation="Horizontal">
+                            <TextBlock Text="{x:Static res:UiStrings.LabelVerifyParallelism}" Style="{StaticResource FieldLabelStyle}" />
+                            <TextBox Width="52" Text="{Binding VerifyParallelismText, UpdateSourceTrigger=PropertyChanged}" IsEnabled="{Binding IsIdle}" />
+                        </StackPanel>
+                    </Grid>
+
+                    <Grid Margin="0,0,0,10">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="150" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Grid.Column="0" Text="{x:Static res:UiStrings.LabelConflictPolicy}" Style="{StaticResource FieldLabelStyle}" />
+                        <ComboBox Grid.Column="1" ItemsSource="{Binding ConflictPolicyOptions}" SelectedItem="{Binding SelectedConflictPolicy}" DisplayMemberPath="DisplayName" IsEnabled="{Binding IsIdle}" />
+                    </Grid>
+
+                    <Border Style="{StaticResource SubCardBorderStyle}" Padding="10">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel Grid.Column="0" Orientation="Horizontal">
+                                <TextBlock Text="{x:Static res:UiStrings.LabelDiskFree}" Style="{StaticResource FieldLabelStyle}" />
+                                <TextBlock Text="{Binding DiskFreeText}" FontWeight="SemiBold" />
+                            </StackPanel>
+                            <StackPanel Grid.Column="1" Orientation="Horizontal">
+                                <TextBlock Text="{x:Static res:UiStrings.LabelTempUsed}" Style="{StaticResource FieldLabelStyle}" />
+                                <TextBlock Text="{Binding TempUsedText}" FontWeight="SemiBold" />
+                            </StackPanel>
+                            <StackPanel Grid.Column="2" Orientation="Horizontal">
+                                <TextBlock Text="{x:Static res:UiStrings.LabelTempReserved}" Style="{StaticResource FieldLabelStyle}" />
+                                <TextBlock Text="{Binding TempReservedText}" FontWeight="SemiBold" />
+                            </StackPanel>
+                            <StackPanel Grid.Column="3" Orientation="Horizontal">
+                                <TextBlock Text="{x:Static res:UiStrings.LabelTempRemaining}" Style="{StaticResource FieldLabelStyle}" />
+                                <TextBlock Text="{Binding TempRemainingText}" FontWeight="SemiBold" />
+                            </StackPanel>
+                        </Grid>
+                    </Border>
+                </StackPanel>
+            </Border>
+
+            <!-- 5. Execution & Progress -->
+            <Border Style="{StaticResource CardBorderStyle}" Margin="0">
+                <StackPanel>
+                    <TextBlock Text="{x:Static res:UiStrings.SectionProgressTitle}" Style="{StaticResource SectionHeaderStyle}" />
+
+                    <!-- Command Toolbar -->
+                    <WrapPanel Margin="0,0,0,12">
+                        <Button Content="{x:Static res:UiStrings.ButtonScan}" Command="{Binding ScanCommand}" />
+                        <Button Content="{x:Static res:UiStrings.ButtonStart}" Command="{Binding StartCommand}" Style="{StaticResource PrimaryButtonStyle}" />
+                        <Button Content="{x:Static res:UiStrings.ButtonPause}" Command="{Binding PauseCommand}" />
+                        <Button Content="{x:Static res:UiStrings.ButtonResume}" Command="{Binding ResumeCommand}" />
+                        <Button Content="{x:Static res:UiStrings.ButtonCancel}" Command="{Binding CancelCommand}" Style="{StaticResource DangerButtonStyle}" />
+                        <Button Content="{x:Static res:UiStrings.ButtonRetryFailed}" Command="{Binding RetryFailedCommand}" />
+                        <Button Content="{x:Static res:UiStrings.ButtonOpenLogs}" Command="{Binding OpenLogsCommand}" />
+                        <Button Content="{x:Static res:UiStrings.ButtonExportCsv}" Command="{Binding ExportCsvCommand}" />
+                        <Button Content="{x:Static res:UiStrings.ButtonCompareStructure}" Command="{Binding CompareStructureCommand}" Margin="0" />
+                    </WrapPanel>
+
+                    <!-- Dedicated 2-Column Scan Results & Current Status Panel -->
+                    <Border Style="{StaticResource SubCardBorderStyle}" Padding="10" Margin="0,0,0,10">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="1.35*" />
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="1.0*" />
+                            </Grid.ColumnDefinitions>
+
+                            <!-- Left Column: Scan Results Summary -->
+                            <StackPanel Grid.Column="0">
+                                <Grid Margin="0,0,0,6">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Grid.Column="0"
+                                               Text="{x:Static res:UiStrings.SectionScanSummaryTitle}"
+                                               FontWeight="SemiBold"
+                                               Margin="0,0,10,0"
+                                               VerticalAlignment="Center" />
+                                    <Border Grid.Column="1"
+                                            HorizontalAlignment="Left"
+                                            CornerRadius="4"
+                                            Padding="8,2">
+                                        <Border.Style>
+                                            <Style TargetType="Border">
+                                                <Setter Property="Background" Value="{DynamicResource ControlBackgroundBrush}" />
+                                                <Setter Property="BorderBrush" Value="{DynamicResource SubCardBorderBrush}" />
+                                                <Setter Property="BorderThickness" Value="1" />
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding ScanStatusKind}" Value="{x:Static vm:ScanStatusKind.Completed}">
+                                                        <Setter Property="Background" Value="{DynamicResource InfoCardBackgroundBrush}" />
+                                                        <Setter Property="BorderBrush" Value="{DynamicResource InfoCardBorderBrush}" />
+                                                    </DataTrigger>
+                                                    <DataTrigger Binding="{Binding ScanStatusKind}" Value="{x:Static vm:ScanStatusKind.RescanRequired}">
+                                                        <Setter Property="Background" Value="{DynamicResource WarningBgBrush}" />
+                                                        <Setter Property="BorderBrush" Value="{DynamicResource WarningTextBrush}" />
+                                                    </DataTrigger>
+                                                    <DataTrigger Binding="{Binding ScanStatusKind}" Value="{x:Static vm:ScanStatusKind.Failed}">
+                                                        <Setter Property="Background" Value="{DynamicResource WarningBgBrush}" />
+                                                        <Setter Property="BorderBrush" Value="{DynamicResource DangerBrush}" />
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </Border.Style>
+                                        <TextBlock Text="{Binding ScanStatusText, Mode=OneWay}" FontWeight="SemiBold" TextWrapping="Wrap">
+                                            <TextBlock.Style>
+                                                <Style TargetType="TextBlock">
+                                                    <Setter Property="Foreground" Value="{DynamicResource MutedTextBrush}" />
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding ScanStatusKind}" Value="{x:Static vm:ScanStatusKind.Completed}">
+                                                            <Setter Property="Foreground" Value="{DynamicResource AccentTextBrush}" />
+                                                        </DataTrigger>
+                                                        <DataTrigger Binding="{Binding ScanStatusKind}" Value="{x:Static vm:ScanStatusKind.RescanRequired}">
+                                                            <Setter Property="Foreground" Value="{DynamicResource WarningTextBrush}" />
+                                                        </DataTrigger>
+                                                        <DataTrigger Binding="{Binding ScanStatusKind}" Value="{x:Static vm:ScanStatusKind.Failed}">
+                                                            <Setter Property="Foreground" Value="{DynamicResource WarningTextBrush}" />
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </TextBlock.Style>
+                                        </TextBlock>
+                                    </Border>
+                                </Grid>
+
+                                <Grid Margin="0,0,0,4">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="1.2*" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <DockPanel Grid.Column="0" LastChildFill="True" Margin="0,0,10,0">
+                                        <TextBlock DockPanel.Dock="Left" Text="{x:Static res:UiStrings.ScanLabelTargetFolder}" Style="{StaticResource FieldLabelStyle}" />
+                                        <TextBlock Text="{Binding ScanTargetFolderName, Mode=OneWay}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                                    </DockPanel>
+                                    <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                                        <TextBlock Text="{x:Static res:UiStrings.ScanLabelBinaryFileCount}" Style="{StaticResource FieldLabelStyle}" />
+                                        <TextBlock Text="{Binding ScanBinaryFileCountText, Mode=OneWay}"
+                                                   FontSize="15"
+                                                   FontWeight="Bold"
+                                                   Foreground="{DynamicResource AccentTextBrush}" />
+                                    </StackPanel>
+                                </Grid>
+
+                                <Grid Margin="0,0,0,4">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="1.2*" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,10,0">
+                                        <TextBlock Text="{x:Static res:UiStrings.ScanLabelFolderCount}" Style="{StaticResource FieldLabelStyle}" />
+                                        <TextBlock Text="{Binding ScanFolderCountText, Mode=OneWay}" FontWeight="SemiBold" />
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                                        <TextBlock Text="{x:Static res:UiStrings.ScanLabelTotalBytes}" Style="{StaticResource FieldLabelStyle}" />
+                                        <TextBlock Text="{Binding ScanTotalBytesText, Mode=OneWay}"
+                                                   FontSize="15"
+                                                   FontWeight="Bold"
+                                                   Foreground="{DynamicResource AccentTextBrush}" />
+                                    </StackPanel>
+                                </Grid>
+
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="1.2*" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <DockPanel Grid.Column="0" LastChildFill="True" Margin="0,0,10,0">
+                                        <TextBlock DockPanel.Dock="Left" Text="{x:Static res:UiStrings.ScanLabelTotalItemCount}" Style="{StaticResource FieldLabelStyle}" VerticalAlignment="Top" />
+                                        <TextBlock Text="{Binding ScanTotalItemCountText, Mode=OneWay}" FontWeight="SemiBold" TextWrapping="Wrap" />
+                                    </DockPanel>
+                                    <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Top">
+                                        <TextBlock Text="{x:Static res:UiStrings.ScanLabelHoldCount}" Style="{StaticResource FieldLabelStyle}" />
+                                        <TextBlock Text="{Binding ScanHoldCountText, Mode=OneWay}" FontWeight="SemiBold" />
+                                    </StackPanel>
+                                </Grid>
+
+                                <DockPanel LastChildFill="True" Margin="0,4,0,0">
+                                    <DockPanel.Style>
+                                        <Style TargetType="DockPanel">
+                                            <Setter Property="Visibility" Value="Visible" />
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding HasSpecialScanBreakdown}" Value="False">
+                                                    <Setter Property="Visibility" Value="Collapsed" />
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </DockPanel.Style>
+                                    <TextBlock DockPanel.Dock="Left" Text="{x:Static res:UiStrings.ScanSpecialBreakdownLabel}" Style="{StaticResource FieldLabelStyle}" VerticalAlignment="Top" />
+                                    <TextBlock Text="{Binding SpecialScanBreakdownText, Mode=OneWay}" Foreground="{DynamicResource WarningTextBrush}" FontWeight="SemiBold" TextWrapping="Wrap" />
+                                </DockPanel>
+                            </StackPanel>
+
+                            <!-- Vertical Divider -->
+                            <Border Grid.Column="1"
+                                    Width="1"
+                                    Background="{DynamicResource SubCardBorderBrush}"
+                                    Margin="12,0" />
+
+                            <!-- Right Column: Current Process Status & Long-Transfer Warning -->
+                            <StackPanel Grid.Column="2" VerticalAlignment="Top">
+                                <TextBlock Text="{x:Static res:UiStrings.LabelCurrentStatusHeader}"
+                                           Style="{StaticResource FieldLabelStyle}"
+                                           Margin="0,0,0,4" />
+                                <TextBlock Text="{Binding CurrentProcessStateText, Mode=OneWay}"
+                                           FontSize="15"
+                                           FontWeight="Bold"
+                                           TextWrapping="Wrap">
+                                    <TextBlock.Style>
+                                        <Style TargetType="TextBlock">
+                                            <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding ProcessStateKind}" Value="{x:Static vm:ProcessStateVisualKind.Active}">
+                                                    <Setter Property="Foreground" Value="{DynamicResource AccentTextBrush}" />
+                                                </DataTrigger>
+                                                <DataTrigger Binding="{Binding ProcessStateKind}" Value="{x:Static vm:ProcessStateVisualKind.Success}">
+                                                    <Setter Property="Foreground" Value="{DynamicResource SuccessBrush}" />
+                                                </DataTrigger>
+                                                <DataTrigger Binding="{Binding ProcessStateKind}" Value="{x:Static vm:ProcessStateVisualKind.Warning}">
+                                                    <Setter Property="Foreground" Value="{DynamicResource WarningTextBrush}" />
+                                                </DataTrigger>
+                                                <DataTrigger Binding="{Binding ProcessStateKind}" Value="{x:Static vm:ProcessStateVisualKind.Error}">
+                                                    <Setter Property="Foreground" Value="{DynamicResource DangerBrush}" />
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </TextBlock.Style>
+                                </TextBlock>
+
+                                <TextBlock Text="{Binding StatusDetailText, Mode=OneWay}"
+                                           Foreground="{DynamicResource MutedTextBrush}"
+                                           FontSize="12"
+                                           TextWrapping="Wrap"
+                                           Margin="0,4,0,0">
+                                    <TextBlock.Style>
+                                        <Style TargetType="TextBlock">
+                                            <Setter Property="Visibility" Value="Visible" />
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding HasStatusDetail}" Value="False">
+                                                    <Setter Property="Visibility" Value="Collapsed" />
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </TextBlock.Style>
+                                </TextBlock>
+
+                                <!-- >= 30 min Long-Transfer Power/Sleep Warning Card -->
+                                <Border Background="{DynamicResource WarningBgBrush}"
+                                        BorderBrush="{DynamicResource WarningTextBrush}"
+                                        BorderThickness="1"
+                                        CornerRadius="5"
+                                        Padding="8,6"
+                                        Margin="0,8,0,0">
+                                    <Border.Style>
+                                        <Style TargetType="Border">
+                                            <Setter Property="Visibility" Value="Collapsed" />
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding IsLongTransferWarningVisible}" Value="True">
+                                                    <Setter Property="Visibility" Value="Visible" />
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </Border.Style>
+                                    <StackPanel>
+                                        <StackPanel Orientation="Horizontal" Margin="0,0,0,2">
+                                            <TextBlock Text="{x:Static res:UiStrings.WarningIconGlyph}"
+                                                       Foreground="{DynamicResource WarningTextBrush}"
+                                                       FontWeight="Bold"
+                                                       Margin="0,0,5,0" />
+                                            <TextBlock Text="{x:Static res:UiStrings.LongTransferWarningTitle}"
+                                                       Foreground="{DynamicResource WarningTextBrush}"
+                                                       FontWeight="Bold"
+                                                       TextWrapping="Wrap" />
+                                        </StackPanel>
+                                        <TextBlock Text="{Binding EstimatedDurationHintText, Mode=OneWay}"
+                                                   Foreground="{DynamicResource WarningTextBrush}"
+                                                   FontWeight="SemiBold"
+                                                   FontSize="12"
+                                                   TextWrapping="Wrap"
+                                                   Margin="0,0,0,2">
+                                            <TextBlock.Style>
+                                                <Style TargetType="TextBlock">
+                                                    <Setter Property="Visibility" Value="Visible" />
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding EstimatedDurationHintText}" Value="">
+                                                            <Setter Property="Visibility" Value="Collapsed" />
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </TextBlock.Style>
+                                        </TextBlock>
+                                        <TextBlock Text="{x:Static res:UiStrings.LongTransferWarningBody}"
+                                                   Foreground="{DynamicResource WarningTextBrush}"
+                                                   FontSize="12"
+                                                   TextWrapping="Wrap" />
+                                    </StackPanel>
+                                </Border>
+                            </StackPanel>
+                        </Grid>
+                    </Border>
+
+                    <!-- Current File -->
+                    <Grid Margin="0,0,0,8">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="130" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                        </Grid.RowDefinitions>
+                        <TextBlock Grid.Row="0" Grid.Column="0" Text="{x:Static res:UiStrings.LabelCurrentFile}" Style="{StaticResource FieldLabelStyle}" />
+                        <TextBlock Grid.Row="0" Grid.Column="1" Text="{Binding CurrentFileName}" FontWeight="SemiBold" />
+                        <TextBlock Grid.Row="1" Grid.Column="0" Text="{x:Static res:UiStrings.LabelCurrentPath}" Style="{StaticResource FieldLabelStyle}" Margin="0,4,8,0" />
+                        <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding CurrentRelativePath}" Foreground="{DynamicResource MutedTextBrush}" Margin="0,4,0,0" TextTrimming="CharacterEllipsis" />
+                    </Grid>
+
+                    <!-- 4 Progress Bars -->
+                    <Grid Margin="0,4,0,10">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="130" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="65" />
+                        </Grid.ColumnDefinitions>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                        </Grid.RowDefinitions>
+
+                        <TextBlock Grid.Row="0" Grid.Column="0" Text="{x:Static res:UiStrings.LabelDownloadProgress}" Style="{StaticResource FieldLabelStyle}" Margin="0,0,8,6" />
+                        <ProgressBar Grid.Row="0" Grid.Column="1" Value="{Binding DownloadProgressPercent, Mode=OneWay}" Margin="0,0,8,6" />
+                        <TextBlock Grid.Row="0" Grid.Column="2" Text="{Binding DownloadProgressPercent, StringFormat={}{0:F1}%}" HorizontalAlignment="Right" Margin="0,0,0,6" />
+
+                        <TextBlock Grid.Row="1" Grid.Column="0" Text="{x:Static res:UiStrings.LabelUploadProgress}" Style="{StaticResource FieldLabelStyle}" Margin="0,0,8,6" />
+                        <ProgressBar Grid.Row="1" Grid.Column="1" Value="{Binding UploadProgressPercent, Mode=OneWay}" Margin="0,0,8,6" />
+                        <TextBlock Grid.Row="1" Grid.Column="2" Text="{Binding UploadProgressPercent, StringFormat={}{0:F1}%}" HorizontalAlignment="Right" Margin="0,0,0,6" />
+
+                        <TextBlock Grid.Row="2" Grid.Column="0" Text="{x:Static res:UiStrings.LabelVerifyProgress}" Style="{StaticResource FieldLabelStyle}" Margin="0,0,8,6" />
+                        <ProgressBar Grid.Row="2" Grid.Column="1" Value="{Binding VerifyProgressPercent, Mode=OneWay}" Margin="0,0,8,6" />
+                        <TextBlock Grid.Row="2" Grid.Column="2" Text="{Binding VerifyProgressPercent, StringFormat={}{0:F1}%}" HorizontalAlignment="Right" Margin="0,0,0,6" />
+
+                        <TextBlock Grid.Row="3" Grid.Column="0" Text="{x:Static res:UiStrings.LabelOverallProgress}" Style="{StaticResource FieldLabelStyle}" FontWeight="SemiBold" />
+                        <ProgressBar Grid.Row="3" Grid.Column="1" Value="{Binding OverallProgressPercent, Mode=OneWay}" Margin="0,0,8,0" />
+                        <TextBlock Grid.Row="3" Grid.Column="2" Text="{Binding OverallProgressPercent, StringFormat={}{0:F1}%}" FontWeight="SemiBold" HorizontalAlignment="Right" />
+                    </Grid>
+
+                    <!-- Counts, Speeds, ETA & Byte Progress -->
+                    <Border Style="{StaticResource SubCardBorderStyle}" Padding="10" Margin="0,0,0,8">
+                        <StackPanel>
+                            <Grid Margin="0,0,0,6">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="1.4*" />
+                                    <ColumnDefinition Width="1.8*" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <StackPanel Grid.Column="0" Orientation="Horizontal">
+                                    <TextBlock Text="{x:Static res:UiStrings.LabelItemProgress}" Style="{StaticResource FieldLabelStyle}" />
+                                    <TextBlock Text="{Binding ItemProgressText, Mode=OneWay}" FontWeight="SemiBold" />
+                                </StackPanel>
+                                <StackPanel Grid.Column="1" Orientation="Horizontal">
+                                    <TextBlock Text="{x:Static res:UiStrings.LabelByteProgress}" Style="{StaticResource FieldLabelStyle}" />
+                                    <TextBlock Text="{Binding ByteProgressText, Mode=OneWay}" FontWeight="SemiBold" />
+                                </StackPanel>
+                                <StackPanel Grid.Column="2" Orientation="Horizontal">
+                                    <TextBlock Text="{x:Static res:UiStrings.LabelVerifiedCount}" Style="{StaticResource FieldLabelStyle}" />
+                                    <TextBlock Text="{Binding VerifiedCountText, Mode=OneWay}" FontWeight="SemiBold" />
+                                </StackPanel>
+                                <StackPanel Grid.Column="3" Orientation="Horizontal">
+                                    <TextBlock Text="{x:Static res:UiStrings.LabelFailedCount}" Style="{StaticResource FieldLabelStyle}" />
+                                    <TextBlock Text="{Binding FailedCountText, Mode=OneWay}" FontWeight="SemiBold" Foreground="{DynamicResource DangerBrush}" />
+                                </StackPanel>
+                                <StackPanel Grid.Column="4" Orientation="Horizontal">
+                                    <TextBlock Text="{x:Static res:UiStrings.LabelOnHoldCount}" Style="{StaticResource FieldLabelStyle}" />
+                                    <TextBlock Text="{Binding OnHoldCountText, Mode=OneWay}" FontWeight="SemiBold" />
+                                </StackPanel>
+                            </Grid>
+
+                            <Grid Margin="0,0,0,6">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <StackPanel Grid.Column="0" Orientation="Horizontal">
+                                    <TextBlock Text="{x:Static res:UiStrings.LabelDownloadSpeed}" Style="{StaticResource FieldLabelStyle}" />
+                                    <TextBlock Text="{Binding DownloadSpeedText, Mode=OneWay}" FontWeight="SemiBold" />
+                                </StackPanel>
+                                <StackPanel Grid.Column="1" Orientation="Horizontal">
+                                    <TextBlock Text="{x:Static res:UiStrings.LabelUploadSpeed}" Style="{StaticResource FieldLabelStyle}" />
+                                    <TextBlock Text="{Binding UploadSpeedText, Mode=OneWay}" FontWeight="SemiBold" />
+                                </StackPanel>
+                                <StackPanel Grid.Column="2" Orientation="Horizontal">
+                                    <TextBlock Text="{x:Static res:UiStrings.LabelVerifySpeed}" Style="{StaticResource FieldLabelStyle}" />
+                                    <TextBlock Text="{Binding VerifySpeedText, Mode=OneWay}" FontWeight="SemiBold" />
+                                </StackPanel>
+                                <StackPanel Grid.Column="3" Orientation="Horizontal">
+                                    <TextBlock Text="{x:Static res:UiStrings.LabelEffectiveSpeed}" Style="{StaticResource FieldLabelStyle}" />
+                                    <TextBlock Text="{Binding EffectiveSpeedText, Mode=OneWay}" FontWeight="SemiBold" />
+                                </StackPanel>
+                            </Grid>
+
+                            <Grid Margin="0,0,0,6">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <StackPanel Grid.Column="0" Orientation="Horizontal">
+                                    <TextBlock Text="{x:Static res:UiStrings.LabelElapsed}" Style="{StaticResource FieldLabelStyle}" />
+                                    <TextBlock Text="{Binding ElapsedText, Mode=OneWay}" FontWeight="SemiBold" />
+                                </StackPanel>
+                                <StackPanel Grid.Column="1" Orientation="Horizontal">
+                                    <TextBlock Text="{x:Static res:UiStrings.LabelEta}" Style="{StaticResource FieldLabelStyle}" />
+                                    <TextBlock Text="{Binding EtaText, Mode=OneWay}" FontWeight="SemiBold" />
+                                </StackPanel>
+                                <StackPanel Grid.Column="2" Orientation="Horizontal">
+                                    <TextBlock Text="{x:Static res:UiStrings.LabelActiveWaitingCounts}" Style="{StaticResource FieldLabelStyle}" />
+                                    <TextBlock Text="{Binding ActiveWaitingText, Mode=OneWay}" FontWeight="SemiBold" />
+                                </StackPanel>
+                            </Grid>
+
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <StackPanel Grid.Column="0" Orientation="Horizontal">
+                                    <TextBlock Text="{x:Static res:UiStrings.LabelStageDownloadActivity}" Style="{StaticResource FieldLabelStyle}" />
+                                    <TextBlock Text="{Binding DownloadStageActivityText, Mode=OneWay}" FontWeight="SemiBold" />
+                                </StackPanel>
+                                <StackPanel Grid.Column="1" Orientation="Horizontal">
+                                    <TextBlock Text="{x:Static res:UiStrings.LabelStageUploadActivity}" Style="{StaticResource FieldLabelStyle}" />
+                                    <TextBlock Text="{Binding UploadStageActivityText, Mode=OneWay}" FontWeight="SemiBold" />
+                                </StackPanel>
+                                <StackPanel Grid.Column="2" Orientation="Horizontal">
+                                    <TextBlock Text="{x:Static res:UiStrings.LabelStageVerifyActivity}" Style="{StaticResource FieldLabelStyle}" />
+                                    <TextBlock Text="{Binding VerifyStageActivityText, Mode=OneWay}" FontWeight="SemiBold" />
+                                </StackPanel>
+                            </Grid>
+
+                            <Border Background="{DynamicResource WarningBgBrush}"
+                                    BorderBrush="{DynamicResource WarningTextBrush}"
+                                    BorderThickness="1"
+                                    CornerRadius="4"
+                                    Padding="8,4"
+                                    Margin="0,6,0,0">
+                                <Border.Style>
+                                    <Style TargetType="Border">
+                                        <Setter Property="Visibility" Value="Collapsed" />
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding IsApiThrottlingVisible}" Value="True">
+                                                <Setter Property="Visibility" Value="Visible" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </Border.Style>
+                                <TextBlock Text="{Binding ApiThrottlingStatusText, Mode=OneWay}"
+                                           Foreground="{DynamicResource WarningTextBrush}"
+                                           FontWeight="SemiBold"
+                                           TextWrapping="Wrap" />
+                            </Border>
+                        </StackPanel>
+                    </Border>
+
+                    <!-- Active Parallel Transfers -->
+                    <StackPanel Margin="0">
+                        <TextBlock Text="{x:Static res:UiStrings.LabelActiveTransfers}" Style="{StaticResource FieldLabelStyle}" Margin="0,0,0,4" />
+                        <DataGrid ItemsSource="{Binding ActiveTransfers}"
+                                  MaxHeight="130"
+                                  AutoGenerateColumns="False"
+                                  IsReadOnly="True"
+                                  CanUserAddRows="False"
+                                  HeadersVisibility="Column">
+                            <DataGrid.Columns>
+                                <DataGridTextColumn Header="{x:Static res:UiStrings.ColFileName}" Binding="{Binding FileName}" Width="180" />
+                                <DataGridTextColumn Header="{x:Static res:UiStrings.ColSourcePath}" Binding="{Binding RelativePath}" Width="*" />
+                                <DataGridTextColumn Header="{x:Static res:UiStrings.ColActiveStage}" Binding="{Binding StageDisplay}" Width="115" />
+                                <DataGridTextColumn Header="{x:Static res:UiStrings.ColActiveProgress}" Binding="{Binding ProgressDisplay}" Width="75" />
+                                <DataGridTextColumn Header="{x:Static res:UiStrings.ColActiveSpeed}" Binding="{Binding SpeedDisplay}" Width="110" />
+                            </DataGrid.Columns>
+                        </DataGrid>
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+        </StackPanel>
+    </ScrollViewer>
+    </DockPanel>
+</Window>

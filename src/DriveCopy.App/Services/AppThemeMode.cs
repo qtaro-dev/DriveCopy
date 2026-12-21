@@ -1,0 +1,8 @@
+namespace DriveCopy.App.Services;
+
+public enum AppThemeMode
+{
+    System = 0,
+    Light = 1,
+    Dark = 2
+}
