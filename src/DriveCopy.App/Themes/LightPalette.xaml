@@ -1,0 +1,53 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <SolidColorBrush x:Key="AppBackgroundBrush" Color="#F3F6FA" />
+    <SolidColorBrush x:Key="CardBackgroundBrush" Color="#FFFFFF" />
+    <SolidColorBrush x:Key="SubCardBackgroundBrush" Color="#F8FAFC" />
+    <SolidColorBrush x:Key="SubCardBorderBrush" Color="#E2E8F0" />
+    <SolidColorBrush x:Key="InfoCardBackgroundBrush" Color="#EFF6FF" />
+    <SolidColorBrush x:Key="InfoCardBorderBrush" Color="#BFDBFE" />
+    <SolidColorBrush x:Key="CardBorderBrush" Color="#CBD5E1" />
+
+    <SolidColorBrush x:Key="ControlBackgroundBrush" Color="#F8FAFC" />
+    <SolidColorBrush x:Key="ControlInputBackgroundBrush" Color="#FFFFFF" />
+    <SolidColorBrush x:Key="ControlHoverBackgroundBrush" Color="#E2E8F0" />
+    <SolidColorBrush x:Key="ControlPressedBackgroundBrush" Color="#CBD5E1" />
+    <SolidColorBrush x:Key="ControlBorderBrush" Color="#94A3B8" />
+    <SolidColorBrush x:Key="InputBorderBrush" Color="#CBD5E1" />
+    <SolidColorBrush x:Key="DisabledBackgroundBrush" Color="#E2E8F0" />
+    <SolidColorBrush x:Key="DisabledForegroundBrush" Color="#94A3B8" />
+
+    <SolidColorBrush x:Key="PrimaryTextBrush" Color="#0F172A" />
+    <SolidColorBrush x:Key="MutedTextBrush" Color="#475569" />
+    <SolidColorBrush x:Key="AccentBrush" Color="#2563EB" />
+    <SolidColorBrush x:Key="AccentTextBrush" Color="#1D4ED8" />
+    <SolidColorBrush x:Key="AccentHoverBrush" Color="#1D4ED8" />
+    <SolidColorBrush x:Key="AccentPressedBrush" Color="#1E40AF" />
+    <SolidColorBrush x:Key="AccentForegroundBrush" Color="#FFFFFF" />
+    <SolidColorBrush x:Key="ProgressTrackBrush" Color="#E2E8F0" />
+
+    <SolidColorBrush x:Key="SuccessBrush" Color="#16A34A" />
+    <SolidColorBrush x:Key="WarningBgBrush" Color="#FEF3C7" />
+    <SolidColorBrush x:Key="WarningTextBrush" Color="#92400E" />
+    <SolidColorBrush x:Key="DangerBrush" Color="#DC2626" />
+    <SolidColorBrush x:Key="DangerButtonBackgroundBrush" Color="#FEF2F2" />
+    <SolidColorBrush x:Key="DangerButtonHoverBackgroundBrush" Color="#FEE2E2" />
+    <SolidColorBrush x:Key="DangerButtonBorderBrush" Color="#FCA5A5" />
+
+    <SolidColorBrush x:Key="MenuBackgroundBrush" Color="#FFFFFF" />
+    <SolidColorBrush x:Key="MenuBorderBrush" Color="#CBD5E1" />
+    <SolidColorBrush x:Key="MenuHoverBackgroundBrush" Color="#EFF6FF" />
+
+    <SolidColorBrush x:Key="DataGridHeaderBackgroundBrush" Color="#F1F5F9" />
+    <SolidColorBrush x:Key="DataGridRowBackgroundBrush" Color="#FFFFFF" />
+    <SolidColorBrush x:Key="DataGridAltRowBackgroundBrush" Color="#F8FAFC" />
+    <SolidColorBrush x:Key="DataGridSelectedBackgroundBrush" Color="#DBEAFE" />
+    <SolidColorBrush x:Key="DataGridSelectedForegroundBrush" Color="#0F172A" />
+    <SolidColorBrush x:Key="DataGridGridLineBrush" Color="#E2E8F0" />
+
+    <SolidColorBrush x:Key="ScrollBarTrackBrush" Color="#F1F5F9" />
+    <SolidColorBrush x:Key="ScrollBarThumbBrush" Color="#CBD5E1" />
+    <SolidColorBrush x:Key="ScrollBarThumbHoverBrush" Color="#94A3B8" />
+
+</ResourceDictionary>

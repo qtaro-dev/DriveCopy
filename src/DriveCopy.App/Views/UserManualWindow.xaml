@@ -1,0 +1,72 @@
+<Window x:Class="DriveCopy.App.Views.UserManualWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:res="clr-namespace:DriveCopy.App.Resources"
+        Title="{x:Static res:UiStrings.UserManualWindowTitle}"
+        Icon="pack://application:,,,/DriveCopy;component/Assets/DriveCopy.ico"
+        Style="{StaticResource AppWindowStyle}"
+        Width="980"
+        Height="720"
+        MinWidth="760"
+        MinHeight="520"
+        WindowStartupLocation="CenterOwner">
+    <Grid Margin="16">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <!-- Search Bar -->
+        <Border Grid.Row="0" Style="{StaticResource CardBorderStyle}" Padding="10" Margin="0,0,0,10">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <TextBlock Grid.Column="0" Text="{x:Static res:UiStrings.UserManualLabelSearch}" Style="{StaticResource FieldLabelStyle}" />
+                <TextBox Grid.Column="1" Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,12,0" />
+                <TextBlock Grid.Column="2" Text="{Binding MatchCountDisplay}" Style="{StaticResource FieldLabelStyle}" Margin="0" />
+            </Grid>
+        </Border>
+
+        <!-- Split TOC + Document -->
+        <Grid Grid.Row="1" Margin="0,0,0,12">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="260" />
+                <ColumnDefinition Width="12" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+
+            <Border Grid.Column="0" Style="{StaticResource CardBorderStyle}" Margin="0" Padding="10">
+                <DockPanel>
+                    <TextBlock DockPanel.Dock="Top"
+                               Text="{x:Static res:UiStrings.UserManualLabelSections}"
+                               Style="{StaticResource SectionHeaderStyle}"
+                               Margin="0,0,0,8" />
+                    <ListBox ItemsSource="{Binding Sections}"
+                             SelectedItem="{Binding SelectedSection}"
+                             DisplayMemberPath="Title"
+                             ScrollViewer.HorizontalScrollBarVisibility="Disabled" />
+                </DockPanel>
+            </Border>
+
+            <Border Grid.Column="2" Style="{StaticResource CardBorderStyle}" Margin="0" Padding="4">
+                <FlowDocumentScrollViewer x:Name="ManualViewer"
+                                          Document="{Binding Document}"
+                                          VerticalScrollBarVisibility="Auto"
+                                          IsToolBarVisible="False" />
+            </Border>
+        </Grid>
+
+        <StackPanel Grid.Row="2" Orientation="Horizontal" HorizontalAlignment="Right">
+            <Button Content="{x:Static res:UiStrings.ButtonCloseDialog}"
+                    Command="{Binding CloseCommand}"
+                    Style="{StaticResource PrimaryButtonStyle}"
+                    IsDefault="True"
+                    IsCancel="True"
+                    Margin="0" />
+        </StackPanel>
+    </Grid>
+</Window>

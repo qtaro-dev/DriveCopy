@@ -1,0 +1,328 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <xsd:schema id="root" xmlns="" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:msdata="urn:schemas-microsoft-com:xml-msdata">
+    <xsd:import namespace="http://www.w3.org/XML/1998/namespace" />
+    <xsd:element name="root" msdata:IsDataSet="true">
+      <xsd:complexType>
+        <xsd:choice maxOccurs="unbounded">
+          <xsd:element name="metadata">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" />
+              </xsd:sequence>
+              <xsd:attribute name="name" use="required" type="xsd:string" />
+              <xsd:attribute name="type" type="xsd:string" />
+              <xsd:attribute name="mimetype" type="xsd:string" />
+              <xsd:attribute ref="xml:space" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="assembly">
+            <xsd:complexType>
+              <xsd:attribute name="alias" type="xsd:string" />
+              <xsd:attribute name="name" type="xsd:string" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="data">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" msdata:Ordinal="1" />
+                <xsd:element name="comment" type="xsd:string" minOccurs="0" msdata:Ordinal="2" />
+              </xsd:sequence>
+              <xsd:attribute name="name" type="xsd:string" use="required" msdata:Ordinal="1" />
+              <xsd:attribute name="type" type="xsd:string" msdata:Ordinal="3" />
+              <xsd:attribute name="mimetype" type="xsd:string" msdata:Ordinal="4" />
+              <xsd:attribute ref="xml:space" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="resheader">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" msdata:Ordinal="1" />
+              </xsd:sequence>
+              <xsd:attribute name="name" type="xsd:string" use="required" />
+            </xsd:complexType>
+          </xsd:element>
+        </xsd:choice>
+      </xsd:complexType>
+    </xsd:element>
+  </xsd:schema>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="SecretProtectionFailed" xml:space="preserve">
+    <value>認証情報・機密データの暗号化（DPAPI）に失敗しました。平文での保存は行わず処理を停止しました。</value>
+  </data>
+  <data name="SecretUnprotectionFailed" xml:space="preserve">
+    <value>暗号化された機密データの復号（DPAPI）に失敗しました。現在の Windows ユーザーまたはデータ整合性を確認してください。</value>
+  </data>
+  <data name="SecretInvalidKey" xml:space="preserve">
+    <value>指定された機密データキーの形式が無効です。</value>
+  </data>
+  <data name="OAuthClientIdRequired" xml:space="preserve">
+    <value>OAuth クライアント ID を入力してください。</value>
+  </data>
+  <data name="OAuthClientSecretRequired" xml:space="preserve">
+    <value>OAuth クライアントシークレットを入力してください。</value>
+  </data>
+  <data name="OAuthApiKeyNotSupported" xml:space="preserve">
+    <value>API キーのみでは Google Drive への OAuth 認証はできません。Google Cloud Console で作成した「デスクトップ アプリ」用の OAuth クライアント ID とクライアントシークレット（または client_secret_*.json）を指定してください。</value>
+  </data>
+  <data name="OAuthInvalidClientJson" xml:space="preserve">
+    <value>OAuth クライアント設定 JSON の形式が正しくありません。「installed」（デスクトップ アプリ）セクションを含む Google Cloud の JSON ファイルを指定してください。</value>
+  </data>
+  <data name="OAuthWebClientJsonNotSupported" xml:space="preserve">
+    <value>Web アプリケーション用のクライアント設定は使用できません。Google Cloud Console で「デスクトップ アプリ」として作成したクライアント設定を使用してください。</value>
+  </data>
+  <data name="OAuthPlaceholderRejected" xml:space="preserve">
+    <value>ダミーまたは未設定のプレースホルダー認証情報は使用できません。有効な OAuth クライアント情報を指定してください。</value>
+  </data>
+  <data name="OAuthStateMismatch" xml:space="preserve">
+    <value>OAuth 認証の state 検証に失敗しました（CSRF 対策のため処理を中断しました）。</value>
+  </data>
+  <data name="OAuthAuthorizationError" xml:space="preserve">
+    <value>Google OAuth 認証でエラーが返されました: {0}</value>
+  </data>
+  <data name="OAuthAuthorizationCodeMissing" xml:space="preserve">
+    <value>認可コードがコールバックに含まれていません。</value>
+  </data>
+  <data name="OAuthTokenExchangeFailed" xml:space="preserve">
+    <value>アクセストークンの取得に失敗しました（HTTP {0}）: {1}</value>
+  </data>
+  <data name="OAuthTokenRefreshFailed" xml:space="preserve">
+    <value>アクセストークンの更新に失敗しました。再認証を行ってください（HTTP {0}）: {1}</value>
+  </data>
+  <data name="OAuthNoRefreshToken" xml:space="preserve">
+    <value>リフレッシュトークンが保持されていないためトークンを更新できません。再認証を実行してください。</value>
+  </data>
+  <data name="OAuthNotAuthenticated" xml:space="preserve">
+    <value>{0} アカウントは認証されていません。</value>
+  </data>
+  <data name="OAuthRoleSource" xml:space="preserve">
+    <value>コピー元</value>
+  </data>
+  <data name="OAuthRoleDestination" xml:space="preserve">
+    <value>コピー先</value>
+  </data>
+  <data name="OAuthBrowserSuccessTitle" xml:space="preserve">
+    <value>DriveCopy - 認証完了</value>
+  </data>
+  <data name="OAuthBrowserSuccessHeading" xml:space="preserve">
+    <value>Google アカウントの認証が完了しました</value>
+  </data>
+  <data name="OAuthBrowserSuccessBody" xml:space="preserve">
+    <value>このブラウザタブを閉じて DriveCopy アプリへ戻ってください。</value>
+  </data>
+  <data name="OAuthBrowserErrorTitle" xml:space="preserve">
+    <value>DriveCopy - 認証エラー</value>
+  </data>
+  <data name="OAuthBrowserErrorHeading" xml:space="preserve">
+    <value>認証を完了できませんでした</value>
+  </data>
+  <data name="OAuthBrowserErrorBody" xml:space="preserve">
+    <value>エラー: {0}。アプリに戻ってやり直してください。</value>
+  </data>
+  <data name="OAuthDisconnectRemoteRevokeWarning" xml:space="preserve">
+    <value>ローカルの認証情報は削除しましたが、Google 側でのトークン失効通知に失敗しました: {0}</value>
+  </data>
+  <data name="DriveApiRequestFailed" xml:space="preserve">
+    <value>Google Drive API リクエストに失敗しました（HTTP {0} / 理由: {1}）: {2}</value>
+  </data>
+  <data name="DriveApiInvalidResponse" xml:space="preserve">
+    <value>Google Drive API から予期しない応答を受信しました。</value>
+  </data>
+  <data name="DriveApiMissingUploadLocation" xml:space="preserve">
+    <value>再開可能アップロードの開始応答にセッション URI（Location ヘッダ）が含まれていません。</value>
+  </data>
+  <data name="UploadChunkAlignmentError" xml:space="preserve">
+    <value>最終チャンク以外のアップロードサイズは 256 KiB（262,144 バイト）の倍数である必要があります。</value>
+  </data>
+  <data name="UploadRangeInvalidError" xml:space="preserve">
+    <value>アップロードのオフセットまたはチャンクサイズが不正です。</value>
+  </data>
+  <data name="UploadSessionFailed" xml:space="preserve">
+    <value>再開可能アップロードの送信に失敗しました（HTTP {0}）。</value>
+  </data>
+  <data name="VerificationPassed" xml:space="preserve">
+    <value>検証成功（元・一時ファイル・コピー先の一致を確認）</value>
+  </data>
+  <data name="VerificationSourceModified" xml:space="preserve">
+    <value>転送中にコピー元ファイルが更新または変更されたため、検証を中止しました。</value>
+  </data>
+  <data name="VerificationSizeMismatch" xml:space="preserve">
+    <value>ファイルサイズが一致しません（期待値: {0} バイト / 実際: {1} バイト）。</value>
+  </data>
+  <data name="VerificationMissingSize" xml:space="preserve">
+    <value>Drive メタデータにファイルサイズが含まれていないため検証できません。</value>
+  </data>
+  <data name="VerificationHashMismatch" xml:space="preserve">
+    <value>{0} チェックサムが一致しません（期待値: {1} / 実際: {2}）。</value>
+  </data>
+  <data name="VerificationDestinationMissing" xml:space="preserve">
+    <value>コピー先ファイルのメタデータが取得できなかったため検証できません。</value>
+  </data>
+  <data name="HoldReasonGoogleNativeFormat" xml:space="preserve">
+    <value>Google 独自形式ファイルは完全一致コピーを保証できないため保留しました。</value>
+  </data>
+  <data name="HoldReasonShortcut" xml:space="preserve">
+    <value>ショートカットは対象実体の権限や循環参照を自動複製しないため保留しました。</value>
+  </data>
+  <data name="HoldReasonCannotDownload" xml:space="preserve">
+    <value>コピー元ファイルにダウンロード権限（canDownload）がないため保留しました。</value>
+  </data>
+  <data name="HoldReasonUnknownSize" xml:space="preserve">
+    <value>ファイルサイズが不明なため安全上保留しました。</value>
+  </data>
+  <data name="HoldReasonExceedsTempLimit" xml:space="preserve">
+    <value>一時保存領域の上限を超えるサイズのため保留しました。</value>
+  </data>
+  <data name="HoldReasonNameConflict" xml:space="preserve">
+    <value>コピー先に同名ファイルが既に存在するため、上書きを防止して保留しました。</value>
+  </data>
+  <data name="HoldReasonChunkedStreamDisabled" xml:space="preserve">
+    <value>一時保存上限を超える単一ファイルのため保留しました（分割ストリーミング無効）。</value>
+  </data>
+  <data name="FolderInvalidInput" xml:space="preserve">
+    <value>フォルダ ID または Google Drive フォルダ URL を正しく入力してください。</value>
+  </data>
+  <data name="FolderNotFound" xml:space="preserve">
+    <value>指定されたフォルダ（ID: {0}）が見つかりません。</value>
+  </data>
+  <data name="FolderNotAFolder" xml:space="preserve">
+    <value>指定されたアイテム「{0}」（ID: {1}）はフォルダではありません。</value>
+  </data>
+  <data name="MyDriveRootName" xml:space="preserve">
+    <value>マイドライブ</value>
+  </data>
+  <data name="TempQuotaExceeded" xml:space="preserve">
+    <value>一時保存領域の上限に達したため停止しました（必要: {0} バイト / 残り許容量: {1} バイト）。</value>
+  </data>
+  <data name="TempQuotaAlreadyOverCap" xml:space="preserve">
+    <value>一時保存領域は既に設定上限を超過しているため、新規書き込みを禁止しました（使用中: {0} バイト / 上限: {1} バイト）。</value>
+  </data>
+  <data name="TempQuotaUnexpectedGrowth" xml:space="preserve">
+    <value>書き込み中に予約サイズを超過したため安全停止しました（予約: {0} バイト / 書き込み要求合計: {1} バイト）。</value>
+  </data>
+  <data name="TempQuotaDiskSpaceDrop" xml:space="preserve">
+    <value>ディスクの実空き容量が不足または安全マージンを下回ったため安全停止しました（実空き: {0} バイト / 安全マージン: {1} バイト）。</value>
+  </data>
+  <data name="TempQuotaInvalidLimit" xml:space="preserve">
+    <value>一時保存領域の上限は 1 バイト以上を指定してください。</value>
+  </data>
+  <data name="TempQuotaChunkTooSmall" xml:space="preserve">
+    <value>一時保存領域の残り許容量が最小チャンクサイズ（256 KiB）未満のため、分割転送を実行できず保留しました。</value>
+  </data>
+  <data name="TransferCancelled" xml:space="preserve">
+    <value>ユーザー操作により転送を中止しました。</value>
+  </data>
+  <data name="TransferPaused" xml:space="preserve">
+    <value>ユーザー操作により転送を一時停止しました。</value>
+  </data>
+  <data name="TransferCompletedWithIssues" xml:space="preserve">
+    <value>転送完了（未検証・失敗・保留の項目が残っているため完全成功ではありません）</value>
+  </data>
+  <data name="TransferCompletedAllVerified" xml:space="preserve">
+    <value>すべての対象ファイルのコピーと3点検証が正常に完了しました。</value>
+  </data>
+  <data name="DestinationSameAsSourceWarning" xml:space="preserve">
+    <value>コピー元とコピー先に同一アカウントおよび同一フォルダ配下が選択されている可能性があります。設定を確認してください。</value>
+  </data>
+  <data name="LogStatusCompleted" xml:space="preserve">
+    <value>完了</value>
+  </data>
+  <data name="LogStatusReusedTemp" xml:space="preserve">
+    <value>既存一時ファイル再利用</value>
+  </data>
+  <data name="LogStatusResumedUpload" xml:space="preserve">
+    <value>中断箇所から再開</value>
+  </data>
+  <data name="LogStatusDeduplicated" xml:space="preserve">
+    <value>重複防止（既存コピー検証済み）</value>
+  </data>
+  <data name="LogStatusFailed" xml:space="preserve">
+    <value>失敗</value>
+  </data>
+  <data name="LogStatusOnHold" xml:space="preserve">
+    <value>保留</value>
+  </data>
+  <data name="LogStatusSkipped" xml:space="preserve">
+    <value>対象外</value>
+  </data>
+  <data name="AppPropertiesLimitExceeded" xml:space="preserve">
+    <value>Google Drive appProperties エントリが 124 バイト上限を超えています（キー: {0}）。</value>
+  </data>
+  <data name="JobNotFound" xml:space="preserve">
+    <value>指定されたジョブ（ID: {0}）がデータベースに見つかりません。</value>
+  </data>
+  <data name="AuditCompleteSuccess" xml:space="preserve">
+    <value>完全成功: 全 {0} フォルダ・{1} 通常ファイル（{2:N0} バイト）のコピーと 3 点検証が完了しました。</value>
+  </data>
+  <data name="AuditCompletedWithHolds" xml:space="preserve">
+    <value>一部保留で完了: フォルダ {0} 件・通常ファイル {1} 件を検証しましたが、保留 {2} 件が残っています（完全成功ではありません）。</value>
+  </data>
+  <data name="AuditCompletedWithFailures" xml:space="preserve">
+    <value>未完了・失敗あり: 検証済み {0} 件 / 失敗 {1} 件 / 保留 {2} 件 / 中止・未処理 {3} 件（完全成功ではありません）。</value>
+  </data>
+  <data name="AuditHierarchyMismatch" xml:space="preserve">
+    <value>フォルダ階層の整合性チェックで未対応フォルダが見つかりました。</value>
+  </data>
+  <data name="HoldReasonUnsupportedOtherSpecial" xml:space="preserve">
+    <value>対象外の特殊形式ファイルです（バイナリ検証不可のため保留）。</value>
+  </data>
+  <data name="ScanFailedChildFolder" xml:space="preserve">
+    <value>子フォルダの一覧取得に失敗しました: {0}</value>
+  </data>
+  <data name="LogCategoryFolder" xml:space="preserve">
+    <value>フォルダ</value>
+  </data>
+  <data name="LogCategoryBinaryFile" xml:space="preserve">
+    <value>通常ファイル</value>
+  </data>
+  <data name="LogCategoryGoogleWorkspace" xml:space="preserve">
+    <value>Google独自形式</value>
+  </data>
+  <data name="LogCategoryShortcut" xml:space="preserve">
+    <value>ショートカット</value>
+  </data>
+  <data name="LogCategoryDownloadRestricted" xml:space="preserve">
+    <value>ダウンロード制限</value>
+  </data>
+  <data name="LogCategoryUnknownSize" xml:space="preserve">
+    <value>サイズ不明</value>
+  </data>
+  <data name="LogCategoryUnsupportedSpecial" xml:space="preserve">
+    <value>その他特殊形式</value>
+  </data>
+  <data name="LogCategoryScanFailed" xml:space="preserve">
+    <value>取得失敗</value>
+  </data>
+  <data name="ComparisonStatusMatched" xml:space="preserve">
+    <value>一致（検証済み）</value>
+  </data>
+  <data name="ComparisonStatusRenamed" xml:space="preserve">
+    <value>別名作成で一致</value>
+  </data>
+  <data name="ComparisonStatusMissingOnDest" xml:space="preserve">
+    <value>未コピー</value>
+  </data>
+  <data name="ComparisonStatusExtraOrDuplicateOnDest" xml:space="preserve">
+    <value>コピー先に重複または追加項目あり</value>
+  </data>
+  <data name="ComparisonStatusExcludedOrHold" xml:space="preserve">
+    <value>対象外・保留</value>
+  </data>
+  <data name="ComparisonStatusFailed" xml:space="preserve">
+    <value>エラー・取得失敗</value>
+  </data>
+  <data name="ComparisonStatusMismatch" xml:space="preserve">
+    <value>不一致</value>
+  </data>
+</root>

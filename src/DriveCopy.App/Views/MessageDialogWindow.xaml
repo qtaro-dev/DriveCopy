@@ -1,0 +1,82 @@
+<Window x:Class="DriveCopy.App.Views.MessageDialogWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:res="clr-namespace:DriveCopy.App.Resources"
+        xmlns:vm="clr-namespace:DriveCopy.App.ViewModels"
+        Title="{Binding Title}"
+        Icon="pack://application:,,,/DriveCopy;component/Assets/DriveCopy.ico"
+        Style="{StaticResource AppWindowStyle}"
+        Width="480"
+        SizeToContent="Height"
+        WindowStartupLocation="CenterOwner"
+        ResizeMode="NoResize">
+    <Grid Margin="18">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <Border Grid.Row="0" Style="{StaticResource CardBorderStyle}">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+
+                <Border Grid.Column="0"
+                        CornerRadius="4"
+                        Padding="8,4"
+                        VerticalAlignment="Top"
+                        Margin="0,0,12,0">
+                    <Border.Style>
+                        <Style TargetType="Border">
+                            <Setter Property="Background" Value="{DynamicResource InfoCardBackgroundBrush}" />
+                            <Setter Property="BorderBrush" Value="{DynamicResource InfoCardBorderBrush}" />
+                            <Setter Property="BorderThickness" Value="1" />
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding Severity}" Value="{x:Static vm:MessageDialogSeverity.Warning}">
+                                    <Setter Property="Background" Value="{DynamicResource WarningBgBrush}" />
+                                    <Setter Property="BorderBrush" Value="{DynamicResource WarningTextBrush}" />
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding Severity}" Value="{x:Static vm:MessageDialogSeverity.Error}">
+                                    <Setter Property="Background" Value="{DynamicResource DangerButtonBackgroundBrush}" />
+                                    <Setter Property="BorderBrush" Value="{DynamicResource DangerButtonBorderBrush}" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </Border.Style>
+                    <TextBlock Text="{Binding BadgeText}" FontWeight="SemiBold">
+                        <TextBlock.Style>
+                            <Style TargetType="TextBlock">
+                                <Setter Property="Foreground" Value="{DynamicResource AccentTextBrush}" />
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding Severity}" Value="{x:Static vm:MessageDialogSeverity.Warning}">
+                                        <Setter Property="Foreground" Value="{DynamicResource WarningTextBrush}" />
+                                    </DataTrigger>
+                                    <DataTrigger Binding="{Binding Severity}" Value="{x:Static vm:MessageDialogSeverity.Error}">
+                                        <Setter Property="Foreground" Value="{DynamicResource DangerBrush}" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </TextBlock.Style>
+                    </TextBlock>
+                </Border>
+
+                <TextBlock Grid.Column="1"
+                           Text="{Binding Message}"
+                           TextWrapping="Wrap"
+                           VerticalAlignment="Center" />
+            </Grid>
+        </Border>
+
+        <StackPanel Grid.Row="1" Orientation="Horizontal" HorizontalAlignment="Right">
+            <Button Content="{x:Static res:UiStrings.ButtonOk}"
+                    Command="{Binding OkCommand}"
+                    Style="{StaticResource PrimaryButtonStyle}"
+                    IsDefault="True"
+                    IsCancel="True"
+                    MinWidth="88"
+                    Margin="0" />
+        </StackPanel>
+    </Grid>
+</Window>

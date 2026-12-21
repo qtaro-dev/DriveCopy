@@ -1,0 +1,24 @@
+using DriveCopy.App.ViewModels;
+using DriveCopy.Core.Auth;
+using DriveCopy.Core.Drive;
+using DriveCopy.Core.Scanning;
+
+namespace DriveCopy.App.Services;
+
+public interface IDialogService
+{
+    void ShowError(string message);
+    void ShowInfo(string message);
+    void ShowWarning(string message);
+    OAuthClientConfig? ShowOAuthSetupDialog(OAuthClientConfig? existingConfig);
+    ResolvedFolderInfo? ShowFolderPickerDialog(IGoogleDriveClient client);
+    ResolvedFolderInfo? ShowFolderPickerDialog(IGoogleDriveClient client, AccountRole role) => ShowFolderPickerDialog(client);
+    bool ShowPreStartConfirmationDialog(PreStartConfirmViewModel viewModel);
+    void ShowLogViewerDialog(LogViewerViewModel viewModel);
+    void ShowStructureComparisonDialog(StructureComparisonViewModel viewModel) { }
+    void ShowUserManualDialog(UserManualViewModel viewModel);
+    void ShowAboutDialog(AboutViewModel viewModel);
+    string? SelectLocalFolder(string? initialPath);
+    string? SelectOpenFile(string filter);
+    string? SelectSaveFile(string filter, string defaultFileName);
+}
