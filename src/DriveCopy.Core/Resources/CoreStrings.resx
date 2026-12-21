@@ -325,4 +325,85 @@
   <data name="ComparisonStatusMismatch" xml:space="preserve">
     <value>不一致</value>
   </data>
+  <data name="AccountCompareOutcomeMatched" xml:space="preserve">
+    <value>完全一致</value>
+  </data>
+  <data name="AccountCompareOutcomeMatchedByDistinctName" xml:space="preserve">
+    <value>一致（重複回避別名）</value>
+  </data>
+  <data name="AccountCompareOutcomeGoogleNativeNameMatched" xml:space="preserve">
+    <value>Google独自形式（名前一致）</value>
+  </data>
+  <data name="AccountCompareOutcomeMissingOnDest" xml:space="preserve">
+    <value>欠損（コピー元のみ）</value>
+  </data>
+  <data name="AccountCompareOutcomeSizeOrChecksumMismatch" xml:space="preserve">
+    <value>サイズ・ハッシュ不一致</value>
+  </data>
+  <data name="AccountCompareOutcomeGoogleNativeOnlyOnSource" xml:space="preserve">
+    <value>Google独自形式（コピー元のみ）</value>
+  </data>
+  <data name="AccountCompareOutcomeExcludedSystemFile" xml:space="preserve">
+    <value>除外（システムファイル）</value>
+  </data>
+  <data name="AccountCompareOutcomeExcludedByExtensionFilter" xml:space="preserve">
+    <value>除外（対象外拡張子）</value>
+  </data>
+  <data name="AccountCompareOutcomeExtraOnDest" xml:space="preserve">
+    <value>コピー先のみ存在</value>
+  </data>
+  <data name="AccountCompareOutcomeScanError" xml:space="preserve">
+    <value>スキャンエラー</value>
+  </data>
+  <data name="AccountComparePhaseResolving" xml:space="preserve">
+    <value>フォルダ解決中</value>
+  </data>
+  <data name="AccountComparePhaseScanning" xml:space="preserve">
+    <value>両ドライブをスキャン中</value>
+  </data>
+  <data name="AccountComparePhaseMatching" xml:space="preserve">
+    <value>比較照合中</value>
+  </data>
+  <data name="AccountCompareReasonDistinctName" xml:space="preserve">
+    <value>コピー先に重複回避の別名で保存されています: {0}</value>
+  </data>
+  <data name="AccountCompareReasonZeroByteDest" xml:space="preserve">
+    <value>コピー先のファイルサイズが 0 バイトです（不完全コピーの恐れ）</value>
+  </data>
+  <data name="AccountCompareReasonSizeMismatch" xml:space="preserve">
+    <value>ファイルサイズが一致しません（元: {0} B / 先: {1} B）</value>
+  </data>
+  <data name="AccountCompareReasonSha256Mismatch" xml:space="preserve">
+    <value>SHA-256 チェックサムが一致しません</value>
+  </data>
+  <data name="AccountCompareReasonMd5Mismatch" xml:space="preserve">
+    <value>MD5 チェックサムが一致しません</value>
+  </data>
+  <data name="AccountCompareReasonChecksumMismatch" xml:space="preserve">
+    <value>サイズまたはチェックサムが一致しません</value>
+  </data>
+  <data name="AccountCompareReasonMissingOnDest" xml:space="preserve">
+    <value>コピー先フォルダ内に該当ファイルが見つかりません</value>
+  </data>
+  <data name="AccountCompareReasonExtraOnDest" xml:space="preserve">
+    <value>コピー先にのみ存在するファイルです</value>
+  </data>
+  <data name="AccountCompareReasonGoogleNativeNameOnly" xml:space="preserve">
+    <value>Google 独自形式のため名前と種別の一致のみ確認（バイナリ比較対象外）</value>
+  </data>
+  <data name="AccountCompareReasonGoogleNativeSourceOnly" xml:space="preserve">
+    <value>Google 独自形式ファイルはコピー対象外のためコピー先に存在しません</value>
+  </data>
+  <data name="AccountCompareReasonSystemNoiseSource" xml:space="preserve">
+    <value>システムファイルのため比較対象から除外（コピー元）</value>
+  </data>
+  <data name="AccountCompareReasonSystemNoiseDest" xml:space="preserve">
+    <value>システムファイルのため比較対象から除外（コピー先）</value>
+  </data>
+  <data name="AccountCompareReasonExtensionFilterSource" xml:space="preserve">
+    <value>メディア拡張子フィルタ対象外のため除外（コピー元）</value>
+  </data>
+  <data name="AccountCompareReasonExtensionFilterDest" xml:space="preserve">
+    <value>メディア拡張子フィルタ対象外のため除外（コピー先）</value>
+  </data>
 </root>

@@ -22,6 +22,7 @@ public sealed class FolderPickerViewModel : ViewModelBase
     private readonly Dispatcher? _uiDispatcher;
     private readonly DriveFolderResolver _resolver = new();
     private readonly Lock _closeLock = new();
+    private readonly string? _initialFolderId;
 
     private Stack<FolderNavigationItem> _breadcrumb = new();
     private FolderNavigationItem _currentFolder = new("root", CoreStrings.MyDriveRootName);
@@ -46,12 +47,14 @@ public sealed class FolderPickerViewModel : ViewModelBase
         IGoogleDriveClient client,
         AccountRole role,
         IDialogService? dialogService = null,
-        Dispatcher? uiDispatcher = null)
+        Dispatcher? uiDispatcher = null,
+        string? initialFolderId = null)
     {
         _client = client ?? throw new ArgumentNullException(nameof(client));
         _role = role;
         _dialogService = dialogService;
         _uiDispatcher = UiDispatcherHelper.ResolveUiDispatcher(uiDispatcher);
+        _initialFolderId = string.IsNullOrWhiteSpace(initialFolderId) ? null : initialFolderId.Trim();
 
         LoadCurrentCommand = new AsyncRelayCommand(
             () => LoadFolderCoreAsync(
@@ -157,8 +160,121 @@ public sealed class FolderPickerViewModel : ViewModelBase
 
     public async Task InitializeAsync()
     {
-        await LoadFolderCoreAsync("root", new Stack<FolderNavigationItem>(), selectFolderId: null, preserveStatus: false)
-            .ConfigureAwait(false);
+        if (string.IsNullOrWhiteSpace(_initialFolderId) ||
+            string.Equals(_initialFolderId, "root", StringComparison.OrdinalIgnoreCase))
+        {
+            await LoadFolderCoreAsync("root", new Stack<FolderNavigationItem>(), selectFolderId: null, preserveStatus: false)
+                .ConfigureAwait(false);
+            return;
+        }
+
+        if (!TryGetActiveToken(out var ct))
+        {
+            return;
+        }
+
+        try
+        {
+            var rootMeta = await _client.GetFileMetadataAsync("root", ct).ConfigureAwait(false);
+            _rootFolderId = rootMeta.Id;
+
+            if (string.Equals(_initialFolderId, _rootFolderId, StringComparison.Ordinal))
+            {
+                await LoadFolderCoreAsync("root", new Stack<FolderNavigationItem>(), selectFolderId: null, preserveStatus: false)
+                    .ConfigureAwait(false);
+                return;
+            }
+
+            var targetMeta = await _client.GetFileMetadataAsync(_initialFolderId, ct).ConfigureAwait(false);
+            if (!targetMeta.IsFolder || string.Equals(targetMeta.Id, _rootFolderId, StringComparison.Ordinal))
+            {
+                await LoadFolderCoreAsync("root", new Stack<FolderNavigationItem>(), selectFolderId: null, preserveStatus: false)
+                    .ConfigureAwait(false);
+                return;
+            }
+
+            var ancestorsTopDown = new List<FolderNavigationItem>();
+            var visited = new HashSet<string>(StringComparer.Ordinal) { targetMeta.Id };
+            var current = targetMeta;
+            var reachedRoot = false;
+
+            for (var depth = 0; depth < 32; depth++)
+            {
+                if (current.Parents is null || current.Parents.Count == 0)
+                {
+                    break;
+                }
+
+                var parentId = current.Parents[0];
+                if (string.IsNullOrWhiteSpace(parentId) || !visited.Add(parentId))
+                {
+                    break;
+                }
+
+                if (string.Equals(parentId, _rootFolderId, StringComparison.Ordinal) ||
+                    string.Equals(parentId, "root", StringComparison.OrdinalIgnoreCase))
+                {
+                    ancestorsTopDown.Add(new FolderNavigationItem(_rootFolderId, CoreStrings.MyDriveRootName));
+                    reachedRoot = true;
+                    break;
+                }
+
+                try
+                {
+                    var parentMeta = await _client.GetFileMetadataAsync(parentId, ct).ConfigureAwait(false);
+                    if (string.Equals(parentMeta.Id, _rootFolderId, StringComparison.Ordinal))
+                    {
+                        ancestorsTopDown.Add(new FolderNavigationItem(_rootFolderId, CoreStrings.MyDriveRootName));
+                        reachedRoot = true;
+                        break;
+                    }
+
+                    var pName = string.IsNullOrWhiteSpace(parentMeta.Name) ? parentMeta.Id : parentMeta.Name;
+                    ancestorsTopDown.Add(new FolderNavigationItem(parentMeta.Id, pName));
+                    current = parentMeta;
+                }
+                catch (OperationCanceledException)
+                {
+                    throw;
+                }
+                catch
+                {
+                    // Stop walking cleanly on inaccessible intermediate parent
+                    break;
+                }
+            }
+
+            if (!reachedRoot)
+            {
+                ancestorsTopDown.Add(new FolderNavigationItem(_rootFolderId, CoreStrings.MyDriveRootName));
+            }
+
+            ancestorsTopDown.Reverse();
+            var breadcrumb = new Stack<FolderNavigationItem>();
+            foreach (var ancestor in ancestorsTopDown)
+            {
+                breadcrumb.Push(ancestor);
+            }
+
+            var loaded = await LoadFolderCoreAsync(targetMeta.Id, breadcrumb, selectFolderId: null, preserveStatus: false)
+                .ConfigureAwait(false);
+            if (!loaded && !_isClosed && !ct.IsCancellationRequested)
+            {
+                await LoadFolderCoreAsync("root", new Stack<FolderNavigationItem>(), selectFolderId: null, preserveStatus: false)
+                    .ConfigureAwait(false);
+            }
+        }
+        catch (OperationCanceledException) when (_isClosed || ct.IsCancellationRequested)
+        {
+        }
+        catch
+        {
+            if (!_isClosed && !ct.IsCancellationRequested)
+            {
+                await LoadFolderCoreAsync("root", new Stack<FolderNavigationItem>(), selectFolderId: null, preserveStatus: false)
+                    .ConfigureAwait(false);
+            }
+        }
     }
 
     public void NotifyDialogClosed()

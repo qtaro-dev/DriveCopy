@@ -45,3 +45,6 @@ Desktop.ini
 *.csv
 drivecopy-log-*.csv
 drivecopy-comparison-*.csv
+
+# Local planning/prompt notes
+md/

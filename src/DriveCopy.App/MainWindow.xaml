@@ -258,11 +258,25 @@
             <!-- 5. Execution & Progress -->
             <Border Style="{StaticResource CardBorderStyle}" Margin="0">
                 <StackPanel>
-                    <TextBlock Text="{x:Static res:UiStrings.SectionProgressTitle}" Style="{StaticResource SectionHeaderStyle}" />
+                    <WrapPanel Orientation="Horizontal" Margin="0,0,0,10">
+                        <TextBlock Text="{x:Static res:UiStrings.SectionProgressTitle}" Style="{StaticResource SectionHeaderStyle}" Margin="0,0,12,0" VerticalAlignment="Center" />
+                        <TextBlock Text="{x:Static res:UiStrings.SectionProgressCompareHint}" Foreground="{DynamicResource MutedTextBrush}" FontSize="12.5" VerticalAlignment="Center" TextWrapping="Wrap" />
+                    </WrapPanel>
 
                     <!-- Command Toolbar -->
                     <WrapPanel Margin="0,0,0,12">
-                        <Button Content="{x:Static res:UiStrings.ButtonScan}" Command="{Binding ScanCommand}" />
+                        <Button x:Name="ScanButton" Content="{x:Static res:UiStrings.ButtonScan}" Command="{Binding ScanCommand}">
+                            <Button.Style>
+                                <Style TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding IsScanning}" Value="True">
+                                            <Setter Property="BorderBrush" Value="{DynamicResource DangerBrush}" />
+                                            <Setter Property="BorderThickness" Value="2" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </Button.Style>
+                        </Button>
                         <Button Content="{x:Static res:UiStrings.ButtonStart}" Command="{Binding StartCommand}" Style="{StaticResource PrimaryButtonStyle}" />
                         <Button Content="{x:Static res:UiStrings.ButtonPause}" Command="{Binding PauseCommand}" />
                         <Button Content="{x:Static res:UiStrings.ButtonResume}" Command="{Binding ResumeCommand}" />
@@ -270,7 +284,8 @@
                         <Button Content="{x:Static res:UiStrings.ButtonRetryFailed}" Command="{Binding RetryFailedCommand}" />
                         <Button Content="{x:Static res:UiStrings.ButtonOpenLogs}" Command="{Binding OpenLogsCommand}" />
                         <Button Content="{x:Static res:UiStrings.ButtonExportCsv}" Command="{Binding ExportCsvCommand}" />
-                        <Button Content="{x:Static res:UiStrings.ButtonCompareStructure}" Command="{Binding CompareStructureCommand}" Margin="0" />
+                        <Button Content="{x:Static res:UiStrings.ButtonCompareStructure}" Command="{Binding CompareStructureCommand}" />
+                        <Button Content="{x:Static res:UiStrings.ButtonCompareDrives}" Command="{Binding CompareDrivesCommand}" Margin="0" />
                     </WrapPanel>
 
                     <!-- Dedicated 2-Column Scan Results & Current Status Panel -->

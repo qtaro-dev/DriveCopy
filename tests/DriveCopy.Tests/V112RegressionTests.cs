@@ -424,6 +424,12 @@ public sealed class V112RegressionTests : IAsyncLifetime
             new OAuthSetupWindow(new OAuthSetupViewModel(dialog, null)),
             new FolderPickerWindow(new FolderPickerViewModel(new NoOpDriveClient())),
             new PreStartConfirmWindow(new PreStartConfirmViewModel("src", "dst", "Src", "Dst", "Dst/Src", "1/1/0", "1 KB", "20 GB")),
+            new AccountDriveComparisonWindow(new AccountDriveComparisonViewModel(
+                dialog,
+                new DriveCopy.Core.Verification.AccountDriveComparisonReport(
+                    "Src", "Src", "s1", "Dst", "Dst", "d1", false, DateTimeOffset.UtcNow,
+                    new DriveCopy.Core.Verification.AccountDriveComparisonOptions(),
+                    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, []))),
             new MessageDialogWindow(new MessageDialogViewModel("Title", "Message", MessageDialogSeverity.Info))
         ];
     }

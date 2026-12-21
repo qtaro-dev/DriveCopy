@@ -101,6 +101,7 @@ public sealed class IconAndAssetTests
             Path.Combine("Views", "PreStartConfirmWindow.xaml"),
             Path.Combine("Views", "LogViewerWindow.xaml"),
             Path.Combine("Views", "StructureComparisonWindow.xaml"),
+            Path.Combine("Views", "AccountDriveComparisonWindow.xaml"),
             Path.Combine("Views", "MessageDialogWindow.xaml"),
             Path.Combine("Views", "UserManualWindow.xaml"),
             Path.Combine("Views", "AboutWindow.xaml")
@@ -119,10 +120,10 @@ public sealed class IconAndAssetTests
     }
 
     [Fact]
-    public void AppInfoProvider_ReportsVersion1_1_6_Dynamically()
+    public void AppInfoProvider_ReportsVersion1_1_7_Dynamically()
     {
         var info = new AppInfoProvider(typeof(MainViewModel).Assembly).GetAppInfo();
-        Assert.Equal("1.1.6", info.Version);
+        Assert.Equal("1.1.7", info.Version);
         Assert.Equal("qtaro-dev", info.Developer);
         Assert.Equal("qtaro-dev", info.Copyright);
     }

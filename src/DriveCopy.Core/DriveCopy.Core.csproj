@@ -8,9 +8,9 @@
     <RootNamespace>DriveCopy.Core</RootNamespace>
     <AssemblyName>DriveCopy.Core</AssemblyName>
     <Deterministic>true</Deterministic>
-    <Version>1.1.6</Version>
-    <AssemblyVersion>1.1.6.0</AssemblyVersion>
-    <FileVersion>1.1.6.0</FileVersion>
+    <Version>1.1.7</Version>
+    <AssemblyVersion>1.1.7.0</AssemblyVersion>
+    <FileVersion>1.1.7.0</FileVersion>
     <Product>DriveCopy</Product>
     <Company>qtaro-dev</Company>
     <Authors>qtaro-dev</Authors>

@@ -13,9 +13,11 @@ public interface IDialogService
     OAuthClientConfig? ShowOAuthSetupDialog(OAuthClientConfig? existingConfig);
     ResolvedFolderInfo? ShowFolderPickerDialog(IGoogleDriveClient client);
     ResolvedFolderInfo? ShowFolderPickerDialog(IGoogleDriveClient client, AccountRole role) => ShowFolderPickerDialog(client);
+    ResolvedFolderInfo? ShowFolderPickerDialog(IGoogleDriveClient client, AccountRole role, string? initialFolderId) => ShowFolderPickerDialog(client, role);
     bool ShowPreStartConfirmationDialog(PreStartConfirmViewModel viewModel);
     void ShowLogViewerDialog(LogViewerViewModel viewModel);
     void ShowStructureComparisonDialog(StructureComparisonViewModel viewModel) { }
+    void ShowAccountDriveComparisonDialog(AccountDriveComparisonViewModel viewModel) { }
     void ShowUserManualDialog(UserManualViewModel viewModel);
     void ShowAboutDialog(AboutViewModel viewModel);
     string? SelectLocalFolder(string? initialPath);

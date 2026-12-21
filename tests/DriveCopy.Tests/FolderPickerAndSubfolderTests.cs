@@ -547,6 +547,345 @@ public sealed class FolderPickerAndSubfolderTests : IAsyncLifetime
         Assert.Equal(0, comp.MismatchCount);
     }
 
+    [Fact]
+    public async Task FolderPathPersistence_RestoresSourceDestAndTempFolder_OnRestart()
+    {
+        _server.AddFolder("src-pd", "PhotoData", "root");
+        _server.AddFolder("src-agyo", "あ行", "src-pd");
+        _server.AddFolder("dst-pd", "PhotoData", "root");
+
+        var secretsDir = Path.Combine(_tempDir, "secrets-persist");
+        var dbPath = Path.Combine(_tempDir, "persist-folders.db");
+        var settingsPath = Path.Combine(_tempDir, "ui-settings-persist.json");
+        var customTempDir = Path.Combine(_tempDir, "custom-temp-workspace");
+
+        var store1 = new DpapiSecretStore(secretsDir);
+        var oauth1 = new GoogleOAuthService(store1, new HttpClient(), new ImmediateLoopbackLauncher(), _server.OAuthEndpoints);
+        var settings1 = new AppSettingsService(settingsPath);
+        var dialog1 = new RecordingDialogService
+        {
+            ConfigToReturn = new OAuthClientConfig("client-id.apps.googleusercontent.com", "client-secret")
+        };
+
+        var vm1 = new MainViewModel(
+            store1,
+            oauth1,
+            dialog1,
+            new TestDiskSpaceProvider(50_000_000_000L),
+            _server.DriveEndpoints,
+            new HttpClient(),
+            new SqliteJobRepository(dbPath),
+            settingsService: settings1);
+
+        await ((AsyncRelayCommand)vm1.ConfigureOAuthCommand).ExecuteAsync();
+        _server.NextAuthUserEmail = "src@example.com";
+        await ((AsyncRelayCommand)vm1.AuthenticateSourceCommand).ExecuteAsync();
+        _server.NextAuthUserEmail = "dst@example.com";
+        await ((AsyncRelayCommand)vm1.AuthenticateDestCommand).ExecuteAsync();
+
+        vm1.SourceFolderInput = "src-agyo";
+        await ((AsyncRelayCommand)vm1.ResolveSourceFolderCommand).ExecuteAsync();
+        vm1.DestFolderInput = "dst-pd";
+        await ((AsyncRelayCommand)vm1.ResolveDestFolderCommand).ExecuteAsync();
+        vm1.TempFolderPath = customTempDir;
+
+        var saved = settings1.Load();
+        Assert.Equal("src-agyo", saved.LastSourceFolderId);
+        Assert.Equal("あ行", saved.LastSourceFolderName);
+        Assert.Equal($"{CoreStrings.MyDriveRootName} / PhotoData / あ行", saved.LastSourceFolderPath);
+        Assert.Equal("src@example.com", saved.LastSourceAccountEmail);
+        Assert.Equal("dst-pd", saved.LastDestFolderId);
+        Assert.Equal("PhotoData", saved.LastDestFolderName);
+        Assert.Equal($"{CoreStrings.MyDriveRootName} / PhotoData", saved.LastDestFolderPath);
+        Assert.Equal("dst@example.com", saved.LastDestAccountEmail);
+        Assert.Equal(customTempDir, saved.LastTempFolderPath);
+
+        // Fresh MainViewModel simulates app restart (with defaultTempFolderPath: null so TempFolderPath restores from settings!)
+        var store2 = new DpapiSecretStore(secretsDir);
+        var oauth2 = new GoogleOAuthService(store2, new HttpClient(), new ImmediateLoopbackLauncher(), _server.OAuthEndpoints);
+        var vm2 = new MainViewModel(
+            store2,
+            oauth2,
+            new RecordingDialogService(),
+            new TestDiskSpaceProvider(50_000_000_000L),
+            _server.DriveEndpoints,
+            new HttpClient(),
+            new SqliteJobRepository(dbPath),
+            defaultTempFolderPath: null,
+            settingsService: new AppSettingsService(settingsPath));
+
+        await vm2.InitializeAsync();
+
+        Assert.Equal("src-agyo", vm2.SourceFolderInput);
+        Assert.Equal("あ行", vm2.SourceFolderResolvedName);
+        Assert.Equal($"{CoreStrings.MyDriveRootName} / PhotoData / あ行", vm2.SourceFolderResolvedPath);
+        Assert.Equal("dst-pd", vm2.DestFolderInput);
+        Assert.Equal("PhotoData", vm2.DestFolderResolvedName);
+        Assert.Equal($"{CoreStrings.MyDriveRootName} / PhotoData", vm2.DestFolderResolvedPath);
+        Assert.Equal(customTempDir, vm2.TempFolderPath);
+        Assert.True(vm2.ScanCommand.CanExecute(null));
+        Assert.True(vm2.CompareDrivesCommand.CanExecute(null));
+    }
+
+    [Fact]
+    public async Task NewerSavedFolders_OverrideOlderSqliteJob_AndResetStaleScanWhileKeepingLogs()
+    {
+        _server.AddFolder("old-src", "OldSource", "root");
+        _server.AddFolder("old-dst", "OldDest", "root");
+        _server.AddFolder("new-src", "PhotoData", "root");
+        _server.AddFolder("new-dst", "PhotoData", "root");
+
+        var secretsDir = Path.Combine(_tempDir, "secrets-override");
+        var dbPath = Path.Combine(_tempDir, "override.db");
+        var settingsPath = Path.Combine(_tempDir, "ui-override.json");
+
+        var store = new DpapiSecretStore(secretsDir);
+        var oauth = new GoogleOAuthService(store, new HttpClient(), new ImmediateLoopbackLauncher(), _server.OAuthEndpoints);
+        var cfg = new OAuthClientConfig("client-id.apps.googleusercontent.com", "client-secret");
+        await oauth.SaveClientConfigAsync(cfg);
+        _server.NextAuthUserEmail = "src@example.com";
+        await oauth.AuthenticateAsync(AccountRole.Source, cfg);
+        _server.NextAuthUserEmail = "dst@example.com";
+        await oauth.AuthenticateAsync(AccountRole.Destination, cfg);
+
+        var repo = new SqliteJobRepository(dbPath);
+        await repo.InitializeAsync();
+        var oldTime = DateTimeOffset.UtcNow.AddHours(-2);
+        var oldJob = new PersistedJobRecord(
+            "old-job-1",
+            "old-src", "OldSource", "マイドライブ / OldSource",
+            "old-dst", "OldDest", "マイドライブ / OldDest",
+            Path.Combine(_tempDir, "old-temp"),
+            1_000_000_000L,
+            5,
+            OversizeFilePolicy.Hold,
+            DestinationConflictPolicy.CreateDistinctName,
+            JobStatus.CompletedVerified,
+            oldTime,
+            oldTime);
+        await repo.CreateJobWithItemsAsync(oldJob, [
+            new PersistedJobItemRecord(
+                "old-job-1", "old-src", "root", "OldSource", "OldSource",
+                DriveFileMetadata.FolderMimeType, ItemTransferKind.Folder, 0, null, null, null, null,
+                "dest-old-src", "OldSource", TransferItemState.Verified, null, null, null, null, null, null,
+                0, null, null, oldTime)
+        ]);
+
+        // User opens app and resolves new folders (newer than oldJob.UpdatedAtUtc) without running a transfer
+        var settings1 = new AppSettingsService(settingsPath);
+        var vm1 = new MainViewModel(
+            store,
+            oauth,
+            new RecordingDialogService(),
+            new TestDiskSpaceProvider(50_000_000_000L),
+            _server.DriveEndpoints,
+            new HttpClient(),
+            repo,
+            settingsService: settings1);
+        await vm1.InitializeAsync();
+
+        vm1.SourceFolderInput = "new-src";
+        await ((AsyncRelayCommand)vm1.ResolveSourceFolderCommand).ExecuteAsync();
+        vm1.DestFolderInput = "new-dst";
+        await ((AsyncRelayCommand)vm1.ResolveDestFolderCommand).ExecuteAsync();
+
+        // Restart: new folders win over old SQLite job; stale scan/progress cleared; logs remain openable
+        var vm2 = new MainViewModel(
+            store,
+            oauth,
+            new RecordingDialogService(),
+            new TestDiskSpaceProvider(50_000_000_000L),
+            _server.DriveEndpoints,
+            new HttpClient(),
+            new SqliteJobRepository(dbPath),
+            settingsService: new AppSettingsService(settingsPath));
+        await vm2.InitializeAsync();
+
+        Assert.Equal("new-src", vm2.SourceFolderInput);
+        Assert.Equal("PhotoData", vm2.SourceFolderResolvedName);
+        Assert.Equal("new-dst", vm2.DestFolderInput);
+        Assert.Equal("PhotoData", vm2.DestFolderResolvedName);
+        Assert.Equal(UiStrings.ScanStatusNotScanned, vm2.ScanStatusText);
+        Assert.Equal(ScanStatusKind.NotScanned, vm2.ScanStatusKind);
+        Assert.Equal(UiStrings.ProcessStateWaitingScan, vm2.CurrentProcessStateText);
+        Assert.Equal(0.0, vm2.OverallProgressPercent);
+        Assert.True(vm2.OpenLogsCommand.CanExecute(null));
+        Assert.True(vm2.ExportCsvCommand.CanExecute(null));
+    }
+
+    [Fact]
+    public async Task DisconnectingOrDifferentEmail_DoesNotRestorePreviousAccountSavedFolder()
+    {
+        _server.AddFolder("src-folder", "MyPhotos", "root");
+        _server.AddFolder("dst-folder", "DestPhotos", "root");
+
+        var secretsDir = Path.Combine(_tempDir, "secrets-email-guard");
+        var dbPath = Path.Combine(_tempDir, "email-guard.db");
+        var settingsPath = Path.Combine(_tempDir, "ui-email-guard.json");
+
+        var store = new DpapiSecretStore(secretsDir);
+        var oauth = new GoogleOAuthService(store, new HttpClient(), new ImmediateLoopbackLauncher(), _server.OAuthEndpoints);
+        var settings = new AppSettingsService(settingsPath);
+        var vm = new MainViewModel(
+            store,
+            oauth,
+            new RecordingDialogService
+            {
+                ConfigToReturn = new OAuthClientConfig("client-id.apps.googleusercontent.com", "client-secret")
+            },
+            new TestDiskSpaceProvider(50_000_000_000L),
+            _server.DriveEndpoints,
+            new HttpClient(),
+            new SqliteJobRepository(dbPath),
+            settingsService: settings);
+
+        await ((AsyncRelayCommand)vm.ConfigureOAuthCommand).ExecuteAsync();
+        _server.NextAuthUserEmail = "alice@example.com";
+        await ((AsyncRelayCommand)vm.AuthenticateSourceCommand).ExecuteAsync();
+        _server.NextAuthUserEmail = "dest@example.com";
+        await ((AsyncRelayCommand)vm.AuthenticateDestCommand).ExecuteAsync();
+
+        vm.SourceFolderInput = "src-folder";
+        await ((AsyncRelayCommand)vm.ResolveSourceFolderCommand).ExecuteAsync();
+        vm.DestFolderInput = "dst-folder";
+        await ((AsyncRelayCommand)vm.ResolveDestFolderCommand).ExecuteAsync();
+
+        // Disconnect source clears saved source folder
+        await ((AsyncRelayCommand)vm.DisconnectSourceCommand).ExecuteAsync();
+        var afterDisconnect = settings.Load();
+        Assert.Null(afterDisconnect.LastSourceFolderId);
+        Assert.Equal("dst-folder", afterDisconnect.LastDestFolderId);
+
+        // Manually write a saved folder belonging to alice@example.com, then authenticate as bob@example.com
+        settings.Save(afterDisconnect with
+        {
+            LastSourceFolderId = "src-folder",
+            LastSourceFolderName = "MyPhotos",
+            LastSourceFolderPath = "マイドライブ / MyPhotos",
+            LastSourceAccountEmail = "alice@example.com",
+            LastFolderUpdatedAtUtc = DateTimeOffset.UtcNow
+        });
+
+        _server.NextAuthUserEmail = "bob@example.com";
+        await ((AsyncRelayCommand)vm.AuthenticateSourceCommand).ExecuteAsync();
+        Assert.Equal(string.Empty, vm.SourceFolderResolvedName);
+
+        // Restart as bob@example.com also does NOT restore alice's folder
+        var vm2 = new MainViewModel(
+            store,
+            oauth,
+            new RecordingDialogService(),
+            new TestDiskSpaceProvider(50_000_000_000L),
+            _server.DriveEndpoints,
+            new HttpClient(),
+            new SqliteJobRepository(dbPath),
+            settingsService: new AppSettingsService(settingsPath));
+        await vm2.InitializeAsync();
+        Assert.Equal(string.Empty, vm2.SourceFolderResolvedName);
+        Assert.Equal("DestPhotos", vm2.DestFolderResolvedName);
+    }
+
+    [Fact]
+    public async Task FolderPickerViewModel_WithInitialFolderId_OpensAtSubfolderAndWalksUp_AndInvalidIdFallsBackToRoot()
+    {
+        var fake = new FakeFolderDriveClient("0AI-ROOT");
+        fake.AddFolder("pd-id", "PhotoData", "0AI-ROOT");
+        fake.AddFolder("agyo-id", "あ行", "pd-id");
+        fake.AddFolder("leaf-id", "2026", "agyo-id");
+
+        var vm = new FolderPickerViewModel(fake, AccountRole.Source, initialFolderId: "agyo-id");
+        await vm.InitializeAsync();
+
+        Assert.False(vm.IsAtRoot);
+        Assert.Equal($"{CoreStrings.MyDriveRootName} / PhotoData / あ行", vm.CurrentPathDisplay);
+        Assert.Single(vm.ChildFolders, f => f.Id == "leaf-id");
+        Assert.True(vm.GoUpCommand.CanExecute(null));
+        Assert.True(vm.SelectCurrentCommand.CanExecute(null));
+
+        // Walk up: あ行 -> PhotoData -> マイドライブ
+        await ((AsyncRelayCommand)vm.GoUpCommand).ExecuteAsync();
+        Assert.Equal($"{CoreStrings.MyDriveRootName} / PhotoData", vm.CurrentPathDisplay);
+
+        await ((AsyncRelayCommand)vm.GoUpCommand).ExecuteAsync();
+        Assert.True(vm.IsAtRoot);
+        Assert.Equal(CoreStrings.MyDriveRootName, vm.CurrentPathDisplay);
+        Assert.False(vm.GoUpCommand.CanExecute(null));
+
+        // Invalid / deleted initialFolderId falls back cleanly to マイドライブ
+        var invalidVm = new FolderPickerViewModel(fake, AccountRole.Destination, initialFolderId: "deleted-missing-id");
+        await invalidVm.InitializeAsync();
+        Assert.True(invalidVm.IsAtRoot);
+        Assert.Equal(CoreStrings.MyDriveRootName, invalidVm.CurrentPathDisplay);
+        Assert.Single(invalidVm.ChildFolders, f => f.Id == "pd-id");
+    }
+
+    [Fact]
+    public void FolderPickerWindow_ListBoxWhileLoading_UsesThemeDisabledBrushesInDarkAndLightModes()
+    {
+        RunOnSta(() =>
+        {
+            foreach (var isDark in new[] { true, false })
+            {
+                using var themeSvc = CreateThemeService(isDark);
+                EnsureApplicationWithTheme(themeSvc);
+
+                var gate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+                var listEntered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+                var fake = new FakeFolderDriveClient("0AI-ROOT")
+                {
+                    ListDelayGate = gate.Task,
+                    ListEnteredSignal = listEntered
+                };
+                fake.AddFolder("f-photo", "PhotoData", "0AI-ROOT");
+
+                var vm = new FolderPickerViewModel(fake, AccountRole.Source, uiDispatcher: Dispatcher.CurrentDispatcher);
+                var win = new FolderPickerWindow(vm)
+                {
+                    ShowActivated = false,
+                    Left = -20000,
+                    Top = -20000
+                };
+
+                try
+                {
+                    win.Show();
+                    PumpUntil(() => listEntered.Task.IsCompleted && vm.IsLoading);
+                    win.UpdateLayout();
+                    PumpDispatcher();
+
+                    var listBox = Assert.IsType<ListBox>(win.FindName("FoldersListBox"));
+                    Assert.False(listBox.IsEnabled);
+                    listBox.ApplyTemplate();
+                    var listBorder = Assert.IsType<Border>(listBox.Template.FindName("ListBorder", listBox));
+
+                    var expectedDisabledBg = isDark ? Color.FromRgb(0x23, 0x27, 0x2E) : Color.FromRgb(0xE2, 0xE8, 0xF0);
+                    var expectedDisabledBorder = isDark ? Color.FromRgb(0x3B, 0x43, 0x4F) : Color.FromRgb(0x94, 0xA3, 0xB8);
+                    var expectedEnabledBg = isDark ? Color.FromRgb(0x1C, 0x21, 0x28) : Color.FromRgb(0xFF, 0xFF, 0xFF);
+
+                    Assert.Equal(expectedDisabledBg, Assert.IsType<SolidColorBrush>(listBorder.Background).Color);
+                    Assert.Equal(expectedDisabledBorder, Assert.IsType<SolidColorBrush>(listBorder.BorderBrush).Color);
+
+                    gate.TrySetResult();
+                    PumpUntil(() => !vm.IsLoading && vm.ChildFolders.Count == 1);
+                    win.UpdateLayout();
+                    PumpDispatcher();
+
+                    Assert.True(listBox.IsEnabled);
+                    Assert.Equal(expectedEnabledBg, Assert.IsType<SolidColorBrush>(listBorder.Background).Color);
+                }
+                finally
+                {
+                    gate.TrySetResult();
+                    if (win.IsVisible)
+                    {
+                        win.Close();
+                    }
+                    PumpDispatcher();
+                }
+            }
+        });
+    }
+
     private static void RaiseMouseDoubleClick(ListBox listBox, DependencyObject originalSource)
     {
         var args = new MouseButtonEventArgs(Mouse.PrimaryDevice, Environment.TickCount, MouseButton.Left)
@@ -776,6 +1115,7 @@ public sealed class FolderPickerAndSubfolderTests : IAsyncLifetime
         public string? FailOnFolderId { get; set; }
         public string? ThrowOnParentWalkId { get; set; }
         public Task? ListDelayGate { get; set; }
+        public TaskCompletionSource? ListEnteredSignal { get; set; }
 
         public void AddFolder(string id, string name, string parentId, bool trashed = false)
         {
@@ -825,6 +1165,7 @@ public sealed class FolderPickerAndSubfolderTests : IAsyncLifetime
 
             if (ListDelayGate is not null)
             {
+                ListEnteredSignal?.TrySetResult();
                 await ListDelayGate.ConfigureAwait(false);
                 cancellationToken.ThrowIfCancellationRequested();
             }

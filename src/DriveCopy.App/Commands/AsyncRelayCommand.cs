@@ -12,9 +12,10 @@ public sealed class AsyncRelayCommand : ICommand
     private readonly Func<object?, Task>? _executeWithParamAsync;
     private readonly Func<object?, bool>? _canExecuteWithParam;
     private readonly CrashLogService? _crashLogger;
-    private bool _isExecuting;
+    private int _executingCount;
 
     public static CrashLogService? DefaultCrashLogger { get; set; }
+    public bool AllowConcurrentExecution { get; init; }
 
     public AsyncRelayCommand(
         Func<Task> executeAsync,
@@ -39,7 +40,7 @@ public sealed class AsyncRelayCommand : ICommand
     public event EventHandler? CanExecuteChanged;
 
     public bool CanExecute(object? parameter) =>
-        !_isExecuting &&
+        (AllowConcurrentExecution || Volatile.Read(ref _executingCount) == 0) &&
         (_canExecuteWithParam?.Invoke(parameter) ?? _canExecute?.Invoke() ?? true);
 
     public async void Execute(object? parameter)
@@ -65,7 +66,7 @@ public sealed class AsyncRelayCommand : ICommand
             return;
         }
 
-        _isExecuting = true;
+        Interlocked.Increment(ref _executingCount);
         RaiseCanExecuteChanged();
         try
         {
@@ -80,7 +81,7 @@ public sealed class AsyncRelayCommand : ICommand
         }
         finally
         {
-            _isExecuting = false;
+            Interlocked.Decrement(ref _executingCount);
             RaiseCanExecuteChanged();
         }
     }

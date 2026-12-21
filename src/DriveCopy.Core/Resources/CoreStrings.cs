@@ -120,4 +120,32 @@ public static class CoreStrings
     public static string ComparisonStatusExcludedOrHold => GetString(nameof(ComparisonStatusExcludedOrHold));
     public static string ComparisonStatusFailed => GetString(nameof(ComparisonStatusFailed));
     public static string ComparisonStatusMismatch => GetString(nameof(ComparisonStatusMismatch));
+
+    public static string AccountCompareOutcomeMatched => GetString(nameof(AccountCompareOutcomeMatched));
+    public static string AccountCompareOutcomeMatchedByDistinctName => GetString(nameof(AccountCompareOutcomeMatchedByDistinctName));
+    public static string AccountCompareOutcomeGoogleNativeNameMatched => GetString(nameof(AccountCompareOutcomeGoogleNativeNameMatched));
+    public static string AccountCompareOutcomeMissingOnDest => GetString(nameof(AccountCompareOutcomeMissingOnDest));
+    public static string AccountCompareOutcomeSizeOrChecksumMismatch => GetString(nameof(AccountCompareOutcomeSizeOrChecksumMismatch));
+    public static string AccountCompareOutcomeGoogleNativeOnlyOnSource => GetString(nameof(AccountCompareOutcomeGoogleNativeOnlyOnSource));
+    public static string AccountCompareOutcomeExcludedSystemFile => GetString(nameof(AccountCompareOutcomeExcludedSystemFile));
+    public static string AccountCompareOutcomeExcludedByExtensionFilter => GetString(nameof(AccountCompareOutcomeExcludedByExtensionFilter));
+    public static string AccountCompareOutcomeExtraOnDest => GetString(nameof(AccountCompareOutcomeExtraOnDest));
+    public static string AccountCompareOutcomeScanError => GetString(nameof(AccountCompareOutcomeScanError));
+    public static string AccountComparePhaseResolving => GetString(nameof(AccountComparePhaseResolving));
+    public static string AccountComparePhaseScanning => GetString(nameof(AccountComparePhaseScanning));
+    public static string AccountComparePhaseMatching => GetString(nameof(AccountComparePhaseMatching));
+    public static string AccountCompareReasonDistinctName => GetString(nameof(AccountCompareReasonDistinctName));
+    public static string AccountCompareReasonZeroByteDest => GetString(nameof(AccountCompareReasonZeroByteDest));
+    public static string AccountCompareReasonSizeMismatch => GetString(nameof(AccountCompareReasonSizeMismatch));
+    public static string AccountCompareReasonSha256Mismatch => GetString(nameof(AccountCompareReasonSha256Mismatch));
+    public static string AccountCompareReasonMd5Mismatch => GetString(nameof(AccountCompareReasonMd5Mismatch));
+    public static string AccountCompareReasonChecksumMismatch => GetString(nameof(AccountCompareReasonChecksumMismatch));
+    public static string AccountCompareReasonMissingOnDest => GetString(nameof(AccountCompareReasonMissingOnDest));
+    public static string AccountCompareReasonExtraOnDest => GetString(nameof(AccountCompareReasonExtraOnDest));
+    public static string AccountCompareReasonGoogleNativeNameOnly => GetString(nameof(AccountCompareReasonGoogleNativeNameOnly));
+    public static string AccountCompareReasonGoogleNativeSourceOnly => GetString(nameof(AccountCompareReasonGoogleNativeSourceOnly));
+    public static string AccountCompareReasonSystemNoiseSource => GetString(nameof(AccountCompareReasonSystemNoiseSource));
+    public static string AccountCompareReasonSystemNoiseDest => GetString(nameof(AccountCompareReasonSystemNoiseDest));
+    public static string AccountCompareReasonExtensionFilterSource => GetString(nameof(AccountCompareReasonExtensionFilterSource));
+    public static string AccountCompareReasonExtensionFilterDest => GetString(nameof(AccountCompareReasonExtensionFilterDest));
 }
