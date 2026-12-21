@@ -1,0 +1,183 @@
+<Window x:Class="DriveCopy.App.Views.AccountDriveComparisonWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:res="clr-namespace:DriveCopy.App.Resources"
+        xmlns:vm="clr-namespace:DriveCopy.App.ViewModels"
+        Title="{x:Static res:UiStrings.AccountDriveComparisonWindowTitle}"
+        Icon="pack://application:,,,/DriveCopy;component/Assets/DriveCopy.ico"
+        Style="{StaticResource AppWindowStyle}"
+        Width="1260"
+        Height="720"
+        MinWidth="900"
+        MinHeight="520"
+        WindowStartupLocation="CenterOwner">
+    <Window.Resources>
+        <BooleanToVisibilityConverter x:Key="BooleanToVisibilityConverter" />
+    </Window.Resources>
+    <Grid Margin="16">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <!-- Verdict Banner Card -->
+        <Border Grid.Row="0" Padding="12" CornerRadius="6" BorderThickness="1" Margin="0,0,0,10">
+            <Border.Style>
+                <Style TargetType="Border">
+                    <Setter Property="Background" Value="{DynamicResource SubCardBackgroundBrush}" />
+                    <Setter Property="BorderBrush" Value="{DynamicResource SubCardBorderBrush}" />
+                    <Style.Triggers>
+                        <DataTrigger Binding="{Binding VerdictKind}" Value="{x:Static vm:AccountComparisonVerdictKind.SafeToDelete}">
+                            <Setter Property="Background" Value="{DynamicResource CardBackgroundBrush}" />
+                            <Setter Property="BorderBrush" Value="{DynamicResource SuccessBrush}" />
+                        </DataTrigger>
+                        <DataTrigger Binding="{Binding VerdictKind}" Value="{x:Static vm:AccountComparisonVerdictKind.WarningGoogleNativeOnly}">
+                            <Setter Property="Background" Value="{DynamicResource WarningBgBrush}" />
+                            <Setter Property="BorderBrush" Value="{DynamicResource WarningTextBrush}" />
+                        </DataTrigger>
+                        <DataTrigger Binding="{Binding VerdictKind}" Value="{x:Static vm:AccountComparisonVerdictKind.DangerMissingOrMismatch}">
+                            <Setter Property="Background" Value="{DynamicResource DangerButtonBackgroundBrush}" />
+                            <Setter Property="BorderBrush" Value="{DynamicResource DangerBrush}" />
+                        </DataTrigger>
+                        <DataTrigger Binding="{Binding VerdictKind}" Value="{x:Static vm:AccountComparisonVerdictKind.Error}">
+                            <Setter Property="Background" Value="{DynamicResource DangerButtonBackgroundBrush}" />
+                            <Setter Property="BorderBrush" Value="{DynamicResource DangerBrush}" />
+                        </DataTrigger>
+                    </Style.Triggers>
+                </Style>
+            </Border.Style>
+            <StackPanel>
+                <TextBlock Text="{Binding VerdictTitleText, Mode=OneWay}" FontSize="16" FontWeight="Bold" TextWrapping="Wrap">
+                    <TextBlock.Style>
+                        <Style TargetType="TextBlock">
+                            <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding VerdictKind}" Value="{x:Static vm:AccountComparisonVerdictKind.SafeToDelete}">
+                                    <Setter Property="Foreground" Value="{DynamicResource SuccessBrush}" />
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding VerdictKind}" Value="{x:Static vm:AccountComparisonVerdictKind.WarningGoogleNativeOnly}">
+                                    <Setter Property="Foreground" Value="{DynamicResource WarningTextBrush}" />
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding VerdictKind}" Value="{x:Static vm:AccountComparisonVerdictKind.DangerMissingOrMismatch}">
+                                    <Setter Property="Foreground" Value="{DynamicResource DangerBrush}" />
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding VerdictKind}" Value="{x:Static vm:AccountComparisonVerdictKind.Error}">
+                                    <Setter Property="Foreground" Value="{DynamicResource DangerBrush}" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </TextBlock.Style>
+                </TextBlock>
+                <TextBlock Text="{Binding VerdictDetailText, Mode=OneWay}"
+                           Foreground="{DynamicResource PrimaryTextBrush}"
+                           TextWrapping="Wrap"
+                           Margin="0,4,0,0" />
+                <TextBlock Text="{Binding ComparedPathsText, Mode=OneWay}"
+                           Foreground="{DynamicResource MutedTextBrush}"
+                           FontSize="12"
+                           TextWrapping="Wrap"
+                           Margin="0,4,0,0" />
+            </StackPanel>
+        </Border>
+
+        <!-- Summary Metrics Card -->
+        <Border Grid.Row="1" Style="{StaticResource SubCardBorderStyle}" Padding="10" Margin="0,0,0,10">
+            <TextBlock Text="{Binding SummaryMetricsText, Mode=OneWay}"
+                       FontWeight="SemiBold"
+                       TextWrapping="Wrap" />
+        </Border>
+
+        <!-- Options & Filters Bar -->
+        <WrapPanel Grid.Row="2" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,0,10">
+            <CheckBox Content="{x:Static res:UiStrings.AccountCompareLabelExcludeSystemFiles}"
+                      IsChecked="{Binding ExcludeSystemFiles, Mode=TwoWay}"
+                      IsEnabled="{Binding IsNotScanning}"
+                      Foreground="{DynamicResource PrimaryTextBrush}"
+                      VerticalAlignment="Center"
+                      Margin="0,0,16,4" />
+            <CheckBox Content="{x:Static res:UiStrings.AccountCompareLabelMediaFilesOnly}"
+                      IsChecked="{Binding MediaFilesOnly, Mode=TwoWay}"
+                      IsEnabled="{Binding IsNotScanning}"
+                      Foreground="{DynamicResource PrimaryTextBrush}"
+                      VerticalAlignment="Center"
+                      Margin="0,0,18,4" />
+            <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,16,4">
+                <TextBlock Text="{x:Static res:UiStrings.AccountCompareLabelSearch}" Style="{StaticResource FieldLabelStyle}" />
+                <TextBox Width="220" Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}" />
+            </StackPanel>
+            <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,0,4">
+                <TextBlock Text="{x:Static res:UiStrings.AccountCompareLabelFilter}" Style="{StaticResource FieldLabelStyle}" />
+                <ComboBox Width="250"
+                          ItemsSource="{Binding OutcomeFilters}"
+                          SelectedItem="{Binding SelectedOutcomeFilter, Mode=TwoWay}"
+                          DisplayMemberPath="Label" />
+            </StackPanel>
+        </WrapPanel>
+
+        <!-- Live Scanning Progress Bar -->
+        <Grid Grid.Row="3"
+              Visibility="{Binding IsScanning, Converter={StaticResource BooleanToVisibilityConverter}}"
+              Margin="0,0,0,10">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+            <Grid Grid.Row="0" Margin="0,0,0,4">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <TextBlock Grid.Column="0"
+                           Text="{Binding ProgressText, Mode=OneWay}"
+                           Foreground="{DynamicResource MutedTextBrush}"
+                           VerticalAlignment="Center"
+                           TextTrimming="CharacterEllipsis" />
+                <Button Grid.Column="1"
+                        Content="{x:Static res:UiStrings.AccountCompareButtonCancelScan}"
+                        Command="{Binding CancelScanCommand}"
+                        Style="{StaticResource DangerButtonStyle}"
+                        Margin="8,0,0,0" />
+            </Grid>
+            <ProgressBar Grid.Row="1" IsIndeterminate="True" Height="8" />
+        </Grid>
+
+        <!-- Virtualized Read-Only Comparison Grid -->
+        <DataGrid Grid.Row="4"
+                  ItemsSource="{Binding FilteredEntries}"
+                  AutoGenerateColumns="False"
+                  IsReadOnly="True"
+                  CanUserAddRows="False"
+                  HeadersVisibility="Column"
+                  EnableRowVirtualization="True"
+                  VirtualizingPanel.IsVirtualizing="True"
+                  VirtualizingPanel.VirtualizationMode="Recycling"
+                  Margin="0,0,0,12">
+            <DataGrid.Columns>
+                <DataGridTextColumn Header="{x:Static res:UiStrings.ColAcOutcome}" Binding="{Binding Entry.OutcomeLabel}" Width="165" MinWidth="48" />
+                <DataGridTextColumn Header="{x:Static res:UiStrings.ColAcCategory}" Binding="{Binding Entry.ItemCategory}" Width="105" MinWidth="48" />
+                <DataGridTextColumn Header="{x:Static res:UiStrings.ColAcRelativePath}" Binding="{Binding Entry.RelativePath}" Width="240" MinWidth="48" />
+                <DataGridTextColumn Header="{x:Static res:UiStrings.ColAcFileName}" Binding="{Binding Entry.FileName}" Width="160" MinWidth="48" />
+                <DataGridTextColumn Header="{x:Static res:UiStrings.ColAcSourceSize}" Binding="{Binding SourceSizeDisplay}" Width="90" MinWidth="48" />
+                <DataGridTextColumn Header="{x:Static res:UiStrings.ColAcDestSize}" Binding="{Binding DestSizeDisplay}" Width="90" MinWidth="48" />
+                <DataGridTextColumn Header="{x:Static res:UiStrings.ColAcVerifyMethod}" Binding="{Binding Entry.VerificationMethod}" Width="100" MinWidth="48" />
+                <DataGridTextColumn Header="{x:Static res:UiStrings.ColAcDestPath}" Binding="{Binding DestPathDisplay}" Width="200" MinWidth="48" />
+                <DataGridTextColumn Header="{x:Static res:UiStrings.ColAcReason}" Binding="{Binding ReasonDisplay}" Width="240" MinWidth="48" />
+            </DataGrid.Columns>
+        </DataGrid>
+
+        <!-- Bottom Action Bar -->
+        <StackPanel Grid.Row="5" Orientation="Horizontal" HorizontalAlignment="Right">
+            <Button Content="{x:Static res:UiStrings.AccountCompareButtonRescan}" Command="{Binding RescanCommand}" />
+            <Button Content="{x:Static res:UiStrings.AccountCompareButtonExportIssuesCsv}" Command="{Binding ExportIssuesCsvCommand}" />
+            <Button Content="{x:Static res:UiStrings.AccountCompareButtonExportAllCsv}" Command="{Binding ExportCsvCommand}" />
+            <Button Content="{x:Static res:UiStrings.ButtonCloseDialog}"
+                    Command="{Binding CloseCommand}"
+                    Style="{StaticResource PrimaryButtonStyle}"
+                    Margin="0" />
+        </StackPanel>
+    </Grid>
+</Window>

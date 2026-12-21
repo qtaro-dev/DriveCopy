@@ -44,9 +44,12 @@ public sealed class WpfDialogService : IDialogService
     public ResolvedFolderInfo? ShowFolderPickerDialog(IGoogleDriveClient client) =>
         ShowFolderPickerDialog(client, AccountRole.Destination);
 
-    public ResolvedFolderInfo? ShowFolderPickerDialog(IGoogleDriveClient client, AccountRole role)
+    public ResolvedFolderInfo? ShowFolderPickerDialog(IGoogleDriveClient client, AccountRole role) =>
+        ShowFolderPickerDialog(client, role, initialFolderId: null);
+
+    public ResolvedFolderInfo? ShowFolderPickerDialog(IGoogleDriveClient client, AccountRole role, string? initialFolderId)
     {
-        var vm = new FolderPickerViewModel(client, role, dialogService: this);
+        var vm = new FolderPickerViewModel(client, role, dialogService: this, initialFolderId: initialFolderId);
         var win = new FolderPickerWindow(vm)
         {
             Owner = GetActiveOwner()
@@ -75,6 +78,15 @@ public sealed class WpfDialogService : IDialogService
     public void ShowStructureComparisonDialog(StructureComparisonViewModel viewModel)
     {
         var win = new StructureComparisonWindow(viewModel)
+        {
+            Owner = GetActiveOwner()
+        };
+        win.ShowDialog();
+    }
+
+    public void ShowAccountDriveComparisonDialog(AccountDriveComparisonViewModel viewModel)
+    {
+        var win = new AccountDriveComparisonWindow(viewModel)
         {
             Owner = GetActiveOwner()
         };

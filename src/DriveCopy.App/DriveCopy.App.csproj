@@ -10,9 +10,9 @@
     <AssemblyName>DriveCopy</AssemblyName>
     <RootNamespace>DriveCopy.App</RootNamespace>
     <Deterministic>true</Deterministic>
-    <Version>1.1.6</Version>
-    <AssemblyVersion>1.1.6.0</AssemblyVersion>
-    <FileVersion>1.1.6.0</FileVersion>
+    <Version>1.1.7</Version>
+    <AssemblyVersion>1.1.7.0</AssemblyVersion>
+    <FileVersion>1.1.7.0</FileVersion>
     <Product>DriveCopy</Product>
     <Company>qtaro-dev</Company>
     <Authors>qtaro-dev</Authors>
@@ -29,6 +29,9 @@
       <LogicalName>DriveCopy.App.Resources.UiStrings.resources</LogicalName>
     </EmbeddedResource>
     <EmbeddedResource Include="..\..\docs\USER_MANUAL_JA.md" LogicalName="DriveCopy.App.Resources.USER_MANUAL_JA.md" />
+    <EmbeddedResource Include="..\..\docs\images\*.png">
+      <LogicalName>DriveCopy.App.Resources.ManualImages.%(Filename)%(Extension)</LogicalName>
+    </EmbeddedResource>
   </ItemGroup>
 
   <ItemGroup>

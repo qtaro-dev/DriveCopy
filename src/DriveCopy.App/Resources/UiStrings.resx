@@ -572,7 +572,10 @@
     <value>未定義</value>
   </data>
   <data name="AppSummaryText" xml:space="preserve">
-    <value>異なる個人用 Google Drive アカウント間で、一時保存容量上限と3点SHA-256検証を厳守しながら安全にフォルダとファイルを新規コピーする Windows 11 向けアプリケーションです。</value>
+    <value>異なる個人用 Google Drive アカウント間で、
+一時保存容量上限と 3点SHA-256検証を厳守し、
+フォルダとファイルを安全に新規コピーする
+Windows 11 向けアプリケーションです。</value>
   </data>
   <data name="AboutWindowTitle" xml:space="preserve">
     <value>バージョン情報</value>
@@ -926,5 +929,155 @@
   </data>
   <data name="WarningDuplicateFolderExistsFormat" xml:space="preserve">
     <value>同じ名前のフォルダ「{0}」が既に存在するため、作成を中止しました。</value>
+  </data>
+  <data name="ButtonCompareDrives" xml:space="preserve">
+    <value>ドライブ比較（削除前チェック）</value>
+  </data>
+  <data name="AccountDriveComparisonWindowTitle" xml:space="preserve">
+    <value>DriveCopy - アカウント間ドライブ比較（削除前チェック）</value>
+  </data>
+  <data name="AccountCompareLabelExcludeSystemFiles" xml:space="preserve">
+    <value>desktop.ini 等のシステムファイルを除外</value>
+  </data>
+  <data name="AccountCompareLabelMediaFilesOnly" xml:space="preserve">
+    <value>画像・動画のみ対象</value>
+  </data>
+  <data name="AccountCompareLabelSearch" xml:space="preserve">
+    <value>検索:</value>
+  </data>
+  <data name="AccountCompareLabelFilter" xml:space="preserve">
+    <value>絞り込み:</value>
+  </data>
+  <data name="AccountCompareButtonRescan" xml:space="preserve">
+    <value>再スキャン</value>
+  </data>
+  <data name="AccountCompareButtonCancelScan" xml:space="preserve">
+    <value>スキャン中止</value>
+  </data>
+  <data name="AccountCompareButtonExportIssuesCsv" xml:space="preserve">
+    <value>要確認のみCSV出力</value>
+  </data>
+  <data name="AccountCompareButtonExportAllCsv" xml:space="preserve">
+    <value>全件CSV出力</value>
+  </data>
+  <data name="AccountCompareStatusCsvExported" xml:space="preserve">
+    <value>ドライブ比較 CSV を出力しました: {0}</value>
+  </data>
+  <data name="AccountCompareVerdictScanningTitle" xml:space="preserve">
+    <value>両アカウントのドライブを比較スキャン中です…</value>
+  </data>
+  <data name="AccountCompareVerdictScanningDetail" xml:space="preserve">
+    <value>コピー元とコピー先のフォルダ構造・ファイルサイズ・チェックサムを照合しています（読み取り専用）。</value>
+  </data>
+  <data name="AccountCompareVerdictSafeTitle" xml:space="preserve">
+    <value>完全一致：元データを安全に削除できます</value>
+  </data>
+  <data name="AccountCompareVerdictSafeDetail" xml:space="preserve">
+    <value>すべての対象ファイルがサイズ・チェックサム付きでコピー先に存在します（欠損 0 件・不一致 0 件・エラー 0 件）。</value>
+  </data>
+  <data name="AccountCompareVerdictGoogleNativeWarningTitle" xml:space="preserve">
+    <value>通常ファイルは完全一致（Google 独自形式がコピー元のみに存在）</value>
+  </data>
+  <data name="AccountCompareVerdictGoogleNativeWarningDetail" xml:space="preserve">
+    <value>通常ファイル（画像・動画・一般ファイル）の欠損・不一致はありませんが、コピー対象外の Google 独自形式ファイル等が {0:N0} 件コピー元にのみ存在します。</value>
+  </data>
+  <data name="AccountCompareVerdictDangerTitle" xml:space="preserve">
+    <value>要確認：元データを削除しないでください</value>
+  </data>
+  <data name="AccountCompareVerdictDangerDetail" xml:space="preserve">
+    <value>欠損 {0:N0} 件 / 不一致 {1:N0} 件 / スキャンエラー {2:N0} 件が検出されました。一覧と CSV を確認してください。</value>
+  </data>
+  <data name="AccountCompareVerdictCancelledTitle" xml:space="preserve">
+    <value>ドライブ比較を中止しました</value>
+  </data>
+  <data name="AccountCompareVerdictCancelledDetail" xml:space="preserve">
+    <value>「再スキャン」をクリックすると比較をやり直せます。</value>
+  </data>
+  <data name="AccountCompareVerdictErrorTitle" xml:space="preserve">
+    <value>ドライブ比較中にエラーが発生しました</value>
+  </data>
+  <data name="AccountComparePathsFormat" xml:space="preserve">
+    <value>コピー元: {0}  ⇔  コピー先: {1}</value>
+  </data>
+  <data name="AccountComparePathsAutoAlignedSuffix" xml:space="preserve">
+    <value> [コピー元名と一致するサブフォルダへ自動照合]</value>
+  </data>
+  <data name="AccountCompareSummaryFormat" xml:space="preserve">
+    <value>元ファイル {0:N0} ({1}) / 先ファイル {2:N0} ({3}) | 完全一致 {4:N0}（うち別名 {5:N0}） / Google独自一致 {6:N0} / 欠損 {7:N0} / 不一致 {8:N0} / Google独自(元のみ) {9:N0} / 先のみ {10:N0} / 除外システム {11:N0} / 拡張子除外 {12:N0} / エラー {13:N0}</value>
+  </data>
+  <data name="AccountCompareProgressFormat" xml:space="preserve">
+    <value>{0} — 元: {1:N0} フォルダ / {2:N0} 項目 | 先: {3:N0} フォルダ / {4:N0} 項目 | {5}</value>
+  </data>
+  <data name="AccountCompareFilterAll" xml:space="preserve">
+    <value>すべて表示</value>
+  </data>
+  <data name="AccountCompareFilterIssuesOnly" xml:space="preserve">
+    <value>要確認のみ（欠損・不一致・エラー）</value>
+  </data>
+  <data name="AccountCompareFilterMissing" xml:space="preserve">
+    <value>欠損（コピー元のみ）</value>
+  </data>
+  <data name="AccountCompareFilterMismatch" xml:space="preserve">
+    <value>サイズ・ハッシュ不一致</value>
+  </data>
+  <data name="AccountCompareFilterMatched" xml:space="preserve">
+    <value>完全一致（通常ファイル）</value>
+  </data>
+  <data name="AccountCompareFilterGoogleNative" xml:space="preserve">
+    <value>Google独自形式</value>
+  </data>
+  <data name="AccountCompareFilterExcludedSystem" xml:space="preserve">
+    <value>除外されたシステムファイル</value>
+  </data>
+  <data name="AccountCompareFilterExcludedExtension" xml:space="preserve">
+    <value>除外（対象外拡張子）</value>
+  </data>
+  <data name="AccountCompareFilterExtraOnDest" xml:space="preserve">
+    <value>コピー先のみ存在</value>
+  </data>
+  <data name="ColAcOutcome" xml:space="preserve">
+    <value>比較結果</value>
+  </data>
+  <data name="ColAcCategory" xml:space="preserve">
+    <value>分類</value>
+  </data>
+  <data name="ColAcRelativePath" xml:space="preserve">
+    <value>相対パス</value>
+  </data>
+  <data name="ColAcFileName" xml:space="preserve">
+    <value>ファイル名</value>
+  </data>
+  <data name="ColAcSourceSize" xml:space="preserve">
+    <value>元サイズ</value>
+  </data>
+  <data name="ColAcDestSize" xml:space="preserve">
+    <value>先サイズ</value>
+  </data>
+  <data name="ColAcVerifyMethod" xml:space="preserve">
+    <value>照合方式</value>
+  </data>
+  <data name="ColAcDestPath" xml:space="preserve">
+    <value>コピー先パス</value>
+  </data>
+  <data name="ColAcReason" xml:space="preserve">
+    <value>詳細・理由</value>
+  </data>
+  <data name="CliCompareMissingArgs" xml:space="preserve">
+    <value>CLI 比較モードには --source=&lt;ID/URL&gt; と --dest=&lt;ID/URL&gt; の指定が必要です。</value>
+  </data>
+  <data name="CliCompareNotAuthenticated" xml:space="preserve">
+    <value>CLI 比較モードを実行する前に、GUI からコピー元・コピー先両アカウントの認証を完了してください。</value>
+  </data>
+  <data name="CliCompareSummaryOutputFormat" xml:space="preserve">
+    <value>[DriveCopy Compare] SafeToDelete={0} BinaryComplete={1} Source={2} Dest={3} Matched={4} Missing={5} Mismatch={6} GoogleNativeSourceOnly={7} ExcludedSys={8} ScanError={9}</value>
+  </data>
+  <data name="SectionProgressCompareHint" xml:space="preserve">
+    <value>※検索モードの場合は「スキャン」ボタンを押さずに、「ドライブ比較（削除前チェック）」ボタンを押してください。</value>
+  </data>
+  <data name="ScanStatusCancelled" xml:space="preserve">
+    <value>スキャン中止</value>
+  </data>
+  <data name="StatusScanCancelled" xml:space="preserve">
+    <value>スキャンを中止しました。</value>
   </data>
 </root>

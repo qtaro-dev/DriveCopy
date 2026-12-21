@@ -43,7 +43,11 @@
                         <TextBlock Text="{Binding AppName}" FontSize="22" FontWeight="Bold" VerticalAlignment="Center" Margin="0,0,10,0" />
                         <TextBlock Text="{Binding VersionDisplay}" FontSize="15" FontWeight="SemiBold" Foreground="{DynamicResource AccentTextBrush}" VerticalAlignment="Bottom" />
                     </StackPanel>
-                    <TextBlock Text="{Binding Summary}" Foreground="{DynamicResource MutedTextBrush}" TextWrapping="Wrap" />
+                    <TextBlock Text="{Binding Summary}"
+                               Foreground="{DynamicResource MutedTextBrush}"
+                               TextWrapping="Wrap"
+                               LineHeight="20"
+                               LineStackingStrategy="BlockLineHeight" />
                 </StackPanel>
             </Grid>
         </Border>

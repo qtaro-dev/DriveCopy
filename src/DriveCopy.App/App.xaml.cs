@@ -1,4 +1,5 @@
 using System.IO;
+using System.Net.Http;
 using System.Windows;
 using System.Windows.Threading;
 using DriveCopy.App.Commands;
@@ -6,9 +7,13 @@ using DriveCopy.App.Resources;
 using DriveCopy.App.Services;
 using DriveCopy.App.ViewModels;
 using DriveCopy.App.Views;
+using DriveCopy.Core.Auth;
 using DriveCopy.Core.Diagnostics;
+using DriveCopy.Core.Drive;
 using DriveCopy.Core.Persistence;
 using DriveCopy.Core.Security;
+using DriveCopy.Core.Transfer;
+using DriveCopy.Core.Verification;
 
 namespace DriveCopy.App;
 
@@ -59,6 +64,27 @@ public partial class App : Application
         ISecretStore? secretStore = dataDir is not null
             ? new DpapiSecretStore(Path.Combine(dataDir, "secrets"))
             : null;
+
+        var excludeSystemFiles = ResolveExcludeSystemFilesArg(e.Args);
+        var mediaFilesOnly = e.Args.Contains("--media-only", StringComparer.OrdinalIgnoreCase);
+
+        if (e.Args.Contains("--compare", StringComparer.OrdinalIgnoreCase))
+        {
+            ShutdownMode = ShutdownMode.OnExplicitShutdown;
+            var sourceArg = ParseArgValue(e.Args, "--source=");
+            var destArg = ParseArgValue(e.Args, "--dest=");
+            var csvArg = ParseArgValue(e.Args, "--csv=");
+
+            _ = ExecuteCliCompareAndShutdownAsync(
+                sourceArg,
+                destArg,
+                csvArg,
+                new AccountDriveComparisonOptions(excludeSystemFiles, mediaFilesOnly),
+                secretStore ?? new DpapiSecretStore(),
+                _crashLogService);
+            return;
+        }
+
         SqliteJobRepository? repository = dataDir is not null
             ? new SqliteJobRepository(Path.Combine(dataDir, "drivecopy.db"))
             : null;
@@ -73,7 +99,11 @@ public partial class App : Application
             repository: repository,
             crashLogger: _crashLogService,
             defaultTempFolderPath: defaultTempDir,
-            settingsService: settingsService);
+            settingsService: settingsService)
+        {
+            DefaultExcludeSystemFiles = excludeSystemFiles,
+            DefaultMediaFilesOnly = mediaFilesOnly
+        };
 
         _mainViewModel = vm;
         _crashLogService.SetContextProvider(() => _mainViewModel?.GetCrashExecutionContext());
@@ -92,6 +122,144 @@ public partial class App : Application
         }
 
         mainWindow.Show();
+    }
+
+    private async Task ExecuteCliCompareAndShutdownAsync(
+        string? sourceIdOrUrl,
+        string? destIdOrUrl,
+        string? csvPath,
+        AccountDriveComparisonOptions options,
+        ISecretStore secretStore,
+        CrashLogService? crashLogger)
+    {
+        var exitCode = 1;
+        try
+        {
+            exitCode = await RunHeadlessCompareAsync(
+                sourceIdOrUrl,
+                destIdOrUrl,
+                csvPath,
+                options,
+                secretStore,
+                OAuthEndpoints.GoogleDefaults,
+                DriveEndpoints.GoogleDefaults,
+                GoogleDriveApiClient.CreateDefaultHttpClient(),
+                Console.Out,
+                Console.Error,
+                crashLogger).ConfigureAwait(true);
+        }
+        finally
+        {
+            Shutdown(exitCode);
+        }
+    }
+
+    internal static async Task<int> RunHeadlessCompareAsync(
+        string? sourceIdOrUrl,
+        string? destIdOrUrl,
+        string? csvPath,
+        AccountDriveComparisonOptions options,
+        ISecretStore secretStore,
+        OAuthEndpoints oauthEndpoints,
+        DriveEndpoints driveEndpoints,
+        HttpClient httpClient,
+        TextWriter? stdout = null,
+        TextWriter? stderr = null,
+        CrashLogService? crashLogger = null,
+        CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(sourceIdOrUrl) || string.IsNullOrWhiteSpace(destIdOrUrl))
+        {
+            SafeWriteLine(stderr, UiStrings.CliCompareMissingArgs);
+            return 1;
+        }
+
+        try
+        {
+            var oauth = new GoogleOAuthService(secretStore, httpClient, endpoints: oauthEndpoints);
+            var clientConfig = await oauth.LoadClientConfigAsync(cancellationToken).ConfigureAwait(false);
+            var hasSrc = await oauth.HasSessionAsync(AccountRole.Source, cancellationToken).ConfigureAwait(false);
+            var hasDst = await oauth.HasSessionAsync(AccountRole.Destination, cancellationToken).ConfigureAwait(false);
+
+            if (!hasSrc || !hasDst)
+            {
+                SafeWriteLine(stderr, UiStrings.CliCompareNotAuthenticated);
+                return 1;
+            }
+
+            var sourceClient = new GoogleDriveApiClient(AccountRole.Source, oauth, httpClient, driveEndpoints, clientConfig);
+            var destClient = new GoogleDriveApiClient(AccountRole.Destination, oauth, httpClient, driveEndpoints, clientConfig);
+
+            var report = await AccountDriveComparisonService.CompareAsync(
+                sourceClient,
+                sourceIdOrUrl,
+                destClient,
+                destIdOrUrl,
+                options,
+                progress: null,
+                cancellationToken).ConfigureAwait(false);
+
+            if (!string.IsNullOrWhiteSpace(csvPath))
+            {
+                await AccountDriveComparisonCsvExporter.ExportAsync(csvPath, report, cancellationToken).ConfigureAwait(false);
+            }
+
+            SafeWriteLine(
+                stdout,
+                UiStrings.Format(
+                    UiStrings.CliCompareSummaryOutputFormat,
+                    report.IsSafeToDeleteSource,
+                    report.IsBinaryComplete,
+                    report.SourceFileCount,
+                    report.DestFileCount,
+                    report.MatchedCount,
+                    report.MissingCount,
+                    report.MismatchCount,
+                    report.GoogleNativeSourceOnlyCount,
+                    report.ExcludedSystemFileTotalCount,
+                    report.ScanErrorCount));
+
+            return report.IsBinaryComplete ? 0 : 2;
+        }
+        catch (Exception ex)
+        {
+            crashLogger?.WriteCrashLog("App.RunHeadlessCompareAsync", ex, isTerminating: false);
+            SafeWriteLine(stderr, SecretRedactor.RedactException(ex));
+            return 1;
+        }
+    }
+
+    internal static bool ResolveExcludeSystemFilesArg(string[] args)
+    {
+        if (args.Contains("--include-system-files", StringComparer.OrdinalIgnoreCase))
+        {
+            return false;
+        }
+
+        var explicitVal = ParseArgValue(args, "--exclude-system-files=");
+        if (explicitVal is not null && bool.TryParse(explicitVal, out var parsed))
+        {
+            return parsed;
+        }
+
+        return true;
+    }
+
+    private static void SafeWriteLine(TextWriter? writer, string text)
+    {
+        if (writer is null)
+        {
+            return;
+        }
+
+        try
+        {
+            writer.WriteLine(text);
+        }
+        catch
+        {
+            // Ignore detached console handle in WinExe
+        }
     }
 
     protected override void OnExit(ExitEventArgs e)

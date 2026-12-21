@@ -96,6 +96,11 @@ DriveCopy には架空または共有の OAuth 認証情報を埋め込んでい
 - アプリ内「ログ閲覧」画面では、基本項目に加えて各工程時間・平均速度・待機時間等を閲覧でき、検索・絞り込みが可能です。
 - 「CSV 出力」では MIME タイプ・分類・設定/実効並列数・各工程待機時間・負荷制御回数・最大一時容量等を含む **40 列** を UTF-8（BOM 付き）で出力し、機密マスクと CSV 数式インジェクション対策を行います。
 - 「構造比較」画面では、コピー先への読み取り専用アクセスのみでコピー元とコピー先のツリーを ID / `appProperties` 基準で照合し、一致・別名・保留・失敗・未コピー・不一致・重複疑いを確認・CSV 出力できます。
+- **アカウント間ドライブ比較（削除前チェック / v1.1.7）**:
+  - メイン画面の **「ドライブ比較（削除前チェック）」** から、コピー元とコピー先両アカウントの指定フォルダ配下を完全に読み取り専用で再帰スキャンし、相対パス・サイズ・SHA-256 / MD5 チェックサムを突合できます（コピー先親フォルダ配下に `<コピー元フォルダ名>` サブフォルダがある場合は自動照合）。
+  - `desktop.ini` / `Thumbs.db` / `.DS_Store` / `ehthumbs.db` 等のシステムファイル除外（既定 ON）や「画像・動画のみ対象」フィルタを再スキャンなしで即時に切り替えでき、同一フォルダ内の重複ファイルや `CreateDistinctName`（`dc_src`）・Google 独自形式（名前一致のみ）も区別して判定します。
+  - 欠損・不一致・スキャンエラーが 0 件の場合のみ削除安全バナーを表示し、「要確認のみ CSV 出力」または「全件 CSV 出力」（UTF-8 BOM・数式インジェクション防御付き）を保存できます。
+  - ヘッドレス CLI 実行にも対応しています（`DriveCopy.exe --compare --source=<ID/URL> --dest=<ID/URL> [--csv=<output.csv>] [--include-system-files] [--media-only]`、終了コード: `0`=通常ファイル完全一致、`2`=欠損/不一致/エラーあり、`1`=引数不足/未認証/異常）。
 
 ---
 
@@ -120,4 +125,4 @@ DriveCopy には架空または共有の OAuth 認証情報を埋め込んでい
 - **実 Google アカウント・実回線での未検証項目**:
   - 本開発環境では実 Google アカウントを用いた OAuth 同意画面の対話操作および実 Google Drive サーバーへの大容量ファイル転送は実施していません（本番環境での初回実行時に実アカウントでの疎通・実効速度確認を行ってください）。
 
-詳細な利用手順は [docs/USER_MANUAL_JA.md](docs/USER_MANUAL_JA.md)、設計詳細は [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)、性能検証詳細は [docs/PERFORMANCE_REPORT_JA.md](docs/PERFORMANCE_REPORT_JA.md) を参照してください。
+詳細な利用手順は [docs/USER_MANUAL_JA.md](docs/USER_MANUAL_JA.md)（[操作マニュアル (PDF)](docs/USER_MANUAL_JA.pdf)）、設計詳細は [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)、性能検証詳細は [docs/PERFORMANCE_REPORT_JA.md](docs/PERFORMANCE_REPORT_JA.md) を参照してください。

@@ -89,3 +89,21 @@ public sealed class AppSettingsService : IAppSettingsService
         }
     }
 }
+
+public sealed class InMemoryAppSettingsService : IAppSettingsService
+{
+    private AppUiSettings _settings;
+
+    public InMemoryAppSettingsService(AppUiSettings? initialSettings = null)
+    {
+        _settings = initialSettings ?? new AppUiSettings();
+    }
+
+    public AppUiSettings Load() => _settings;
+
+    public void Save(AppUiSettings settings)
+    {
+        ArgumentNullException.ThrowIfNull(settings);
+        _settings = settings;
+    }
+}
