@@ -52,8 +52,29 @@
                 <Border Style="{StaticResource CardBorderStyle}"
                         Visibility="{Binding IsLocalFolderMode, Converter={StaticResource BooleanToVisibilityConverter}}">
                     <StackPanel>
-                        <TextBlock Text="{x:Static res:UiStrings.SectionDesktopAccountsTitle}" Style="{StaticResource SectionHeaderStyle}" Margin="0,0,0,4" />
-                        <TextBlock Text="{Binding DesktopConnectionStatusText, Mode=OneWay}" Foreground="{DynamicResource MutedTextBrush}" TextWrapping="Wrap" Margin="0,0,0,10" />
+                        <Grid Margin="0,0,0,10">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Grid.Column="0"
+                                       Text="{x:Static res:UiStrings.SectionDesktopAccountsTitle}"
+                                       Style="{StaticResource SectionHeaderStyle}"
+                                       Margin="0"
+                                       VerticalAlignment="Center" />
+                            <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                                <Button Content="{x:Static res:UiStrings.ButtonLaunchGoogleDrive}"
+                                        Command="{Binding AddGoogleDriveAccountCommand}"
+                                        Margin="0,0,8,0" />
+                                <Button Content="{x:Static res:UiStrings.ButtonSwapDriveAccounts}"
+                                        Command="{Binding SwapMountsCommand}"
+                                        Margin="0,0,8,0" />
+                                <Button Content="{x:Static res:UiStrings.ButtonRefreshMountedDrives}"
+                                        Command="{Binding RefreshMountedDrivesCommand}"
+                                        Margin="0" />
+                            </StackPanel>
+                        </Grid>
+
                         <Grid>
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*" />
@@ -69,12 +90,7 @@
                                               SelectedItem="{Binding SelectedSourceMount, Mode=TwoWay}"
                                               DisplayMemberPath="DisplayName"
                                               IsEnabled="{Binding IsIdle}"
-                                              Margin="0,0,0,10" />
-                                    <WrapPanel Orientation="Horizontal">
-                                        <Button Content="{x:Static res:UiStrings.ButtonAddDriveAccount}" Command="{Binding AddGoogleDriveAccountCommand}" Style="{StaticResource PrimaryButtonStyle}" Margin="0,0,6,4" />
-                                        <Button Content="{x:Static res:UiStrings.ButtonRefreshMountedDrives}" Command="{Binding RefreshMountedDrivesCommand}" Margin="0,0,6,4" />
-                                        <Button Content="{x:Static res:UiStrings.ButtonSelectCustomMount}" Command="{Binding SelectCustomSourceMountCommand}" Margin="0,0,0,4" />
-                                    </WrapPanel>
+                                              Margin="0" />
                                 </StackPanel>
                             </Border>
 
@@ -86,12 +102,7 @@
                                               SelectedItem="{Binding SelectedDestMount, Mode=TwoWay}"
                                               DisplayMemberPath="DisplayName"
                                               IsEnabled="{Binding IsIdle}"
-                                              Margin="0,0,0,10" />
-                                    <WrapPanel Orientation="Horizontal">
-                                        <Button Content="{x:Static res:UiStrings.ButtonAddDriveAccount}" Command="{Binding AddGoogleDriveAccountCommand}" Style="{StaticResource PrimaryButtonStyle}" Margin="0,0,6,4" />
-                                        <Button Content="{x:Static res:UiStrings.ButtonRefreshMountedDrives}" Command="{Binding RefreshMountedDrivesCommand}" Margin="0,0,6,4" />
-                                        <Button Content="{x:Static res:UiStrings.ButtonSelectCustomMount}" Command="{Binding SelectCustomDestMountCommand}" Margin="0,0,0,4" />
-                                    </WrapPanel>
+                                              Margin="0" />
                                 </StackPanel>
                             </Border>
                         </Grid>

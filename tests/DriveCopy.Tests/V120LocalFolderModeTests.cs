@@ -255,8 +255,7 @@ public sealed class V120LocalFolderModeTests : IDisposable
             IsInstalled = true,
             Mounts =
             [
-                GoogleDriveDesktopDetector.CreateCustomFolderMount(Path.Combine(_tempDir, "StubSrc")),
-                GoogleDriveDesktopDetector.CreateCustomFolderMount(destParent)
+                GoogleDriveDesktopDetector.CreateCustomFolderMount(_tempDir)
             ]
         };
         var vm = new MainViewModel(
@@ -268,6 +267,9 @@ public sealed class V120LocalFolderModeTests : IDisposable
             settingsService: new InMemoryAppSettingsService(new AppUiSettings(BackendMode: TransferBackendMode.LocalFolder, HasExplicitBackendModePreference: true)),
             backendMode: TransferBackendMode.LocalFolder,
             desktopDetector: fakeDetector);
+
+        vm.SelectedSourceMount = vm.SourceMountOptions[1];
+        vm.SelectedDestMount = vm.DestMountOptions[1];
 
         var nestedDest = Path.Combine(srcRoot, "NestedDest");
         var nestedTemp = Path.Combine(srcRoot, "NestedTemp");
@@ -480,8 +482,15 @@ public sealed class V120LocalFolderModeTests : IDisposable
 
         Assert.True(vm.IsLocalFolderMode);
         Assert.False(vm.IsOAuthModeEnabled);
-        Assert.Equal(mountG, vm.SelectedSourceMount?.MyDriveRootPath);
-        Assert.Equal(mountH, vm.SelectedDestMount?.MyDriveRootPath);
+        Assert.True(vm.SelectedSourceMount?.IsUnselected);
+        Assert.True(vm.SelectedDestMount?.IsUnselected);
+        Assert.Equal(UiStrings.AccountNotSelected, vm.SelectedSourceMount?.DisplayName);
+        Assert.Equal(UiStrings.AccountNotSelected, vm.SelectedDestMount?.DisplayName);
+        Assert.Equal(string.Empty, vm.DesktopMountWarningText);
+
+        // User freely selects Source = G: and Dest = H:
+        vm.SelectedSourceMount = vm.SourceMountOptions.Single(m => !m.IsUnselected && m.MyDriveRootPath == mountG);
+        vm.SelectedDestMount = vm.DestMountOptions.Single(m => !m.IsUnselected && m.MyDriveRootPath == mountH);
         Assert.Equal(string.Empty, vm.DesktopMountWarningText);
 
         await ((AsyncRelayCommand)vm.BrowseSourceFolderCommand).ExecuteAsync();
@@ -509,51 +518,131 @@ public sealed class V120LocalFolderModeTests : IDisposable
     }
 
     [Fact]
-    public void DesktopDriveDetector_SingleMountShowsWarningAndEnablesOnSecondMount_NotInstalledStillDefaultsToDesktopMode()
+    public async Task LoggedInAccountB_CanAddAccountA_SelectAToB_SwapMounts_AndRestoreOnRestart()
     {
-        var mountG = Path.Combine(_tempDir, "SingleG", "マイドライブ");
-        var mountH = Path.Combine(_tempDir, "SingleH", "マイドライブ");
+        var mountG = Path.Combine(_tempDir, "AccountB_G", "マイドライブ");
+        var mountH = Path.Combine(_tempDir, "AccountA_H", "マイドライブ");
+        var srcSub = Path.Combine(mountH, "PhotoData", "あ行");
+        Directory.CreateDirectory(srcSub);
         Directory.CreateDirectory(mountG);
-        Directory.CreateDirectory(mountH);
+        var fileBytes = Encoding.UTF8.GetBytes("photo-from-account-a");
+        await File.WriteAllBytesAsync(Path.Combine(srcSub, "a.jpg"), fileBytes);
 
         var detector = new FakeDesktopDetector
         {
             IsInstalled = true,
             Mounts =
             [
-                new(mountG, Path.Combine(_tempDir, "SingleG") + Path.DirectorySeparatorChar, mountG, "Google ドライブ", $"Google ドライブ (G:) — {mountG}")
+                new(mountG, Path.Combine(_tempDir, "AccountB_G") + Path.DirectorySeparatorChar, mountG, "Google ドライブ", "accountB@example.com - Google Drive (G:)")
             ]
         };
 
-        var store = new DpapiSecretStore(Path.Combine(_tempDir, "single-secrets"));
-        var repo = new SqliteJobRepository(Path.Combine(_tempDir, "single.db"));
+        var settings = new InMemoryAppSettingsService();
+        var store = new DpapiSecretStore(Path.Combine(_tempDir, "ab-secrets"));
+        var repo = new SqliteJobRepository(Path.Combine(_tempDir, "ab.db"));
+        var dialog = new FakeLocalDialogService { ConfirmStartResult = true };
+
         var vm = new MainViewModel(
             themeService: null,
             appInfoProvider: new AppInfoProvider(typeof(MainViewModel).Assembly),
             secretStore: store,
             repository: repo,
-            defaultTempFolderPath: Path.Combine(_tempDir, "SingleTemp"),
-            settingsService: new InMemoryAppSettingsService(),
+            defaultTempFolderPath: Path.Combine(_tempDir, "ABTemp"),
+            settingsService: settings,
             desktopDetector: detector);
 
-        Assert.True(vm.IsLocalFolderMode);
-        Assert.NotNull(vm.SelectedSourceMount);
-        Assert.Null(vm.SelectedDestMount);
-        Assert.Contains("別のアカウントを追加", vm.DesktopMountWarningText, StringComparison.Ordinal);
-        Assert.False(vm.BrowseDestFolderCommand.CanExecute(null));
+        var dialogField = typeof(MainViewModel).GetField("_dialogService", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!;
+        dialogField.SetValue(vm, dialog);
+        var diskField = typeof(MainViewModel).GetField("_diskSpaceProvider", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!;
+        diskField.SetValue(vm, new TestDiskSpaceProvider(50_000_000_000L, 1));
 
-        // Add 2nd mount and click 再検出 -> Dest auto-selects 2nd mount and warning clears
-        detector.Mounts.Add(new(mountH, Path.Combine(_tempDir, "SingleH") + Path.DirectorySeparatorChar, mountH, "Google ドライブ", $"Google ドライブ (H:) — {mountH}"));
+        // Step 1: Only G: (Account B) is mounted -> BOTH Source and Dest start as "未選択" (no forced Source assignment), no warning
+        Assert.True(vm.SelectedSourceMount?.IsUnselected);
+        Assert.True(vm.SelectedDestMount?.IsUnselected);
+        Assert.Equal(string.Empty, vm.DesktopMountWarningText);
+        Assert.False(vm.BrowseSourceFolderCommand.CanExecute(null));
+        Assert.False(vm.BrowseDestFolderCommand.CanExecute(null));
+        Assert.False(vm.SwapMountsCommand.CanExecute(null));
+
+        // Step 2: User selects G: (Account B) as Destination, then adds H: (Account A) and refreshes
+        vm.SelectedDestMount = vm.DestMountOptions.Single(m => !m.IsUnselected && m.MyDriveRootPath == mountG);
+        Assert.True(vm.SwapMountsCommand.CanExecute(null)); // One-sided selection can swap
+
+        // Test single-side swap: (Unselected, G:) -> (G:, Unselected) -> back to (Unselected, G:)
+        vm.SwapMountsCommand.Execute(null);
+        Assert.Equal(mountG, vm.SelectedSourceMount?.MyDriveRootPath);
+        Assert.True(vm.SelectedDestMount?.IsUnselected);
+        vm.SwapMountsCommand.Execute(null);
+        Assert.True(vm.SelectedSourceMount?.IsUnselected);
+        Assert.Equal(mountG, vm.SelectedDestMount?.MyDriveRootPath);
+
+        detector.Mounts.Add(new(mountH, Path.Combine(_tempDir, "AccountA_H") + Path.DirectorySeparatorChar, mountH, "Google ドライブ", "accountA@example.com - Google Drive (H:)"));
         vm.RefreshMountedDrivesCommand.Execute(null);
 
-        Assert.NotNull(vm.SelectedDestMount);
-        Assert.Equal(mountH, vm.SelectedDestMount!.MyDriveRootPath);
-        Assert.Equal(string.Empty, vm.DesktopMountWarningText);
-        Assert.True(vm.BrowseDestFolderCommand.CanExecute(null));
+        // Refresh preserves Dest = G: and leaves Source = 未選択 (never forces detected[0])
+        Assert.True(vm.SelectedSourceMount?.IsUnselected);
+        Assert.Equal(mountG, vm.SelectedDestMount?.MyDriveRootPath);
 
-        // Not installed + 0 mounts -> normal startup STILL stays in LocalFolder mode (never falls back to OAuth UI)
+        // User picks H: (Account A) as Source -> A -> B copy + 3-point SHA-256 verification + comparison
+        vm.SelectedSourceMount = vm.SourceMountOptions.Single(m => !m.IsUnselected && m.MyDriveRootPath == mountH);
+        Assert.Equal(string.Empty, vm.DesktopMountWarningText);
+
+        var rootedSrcClient = new LocalFileSystemDriveClient(cacheReadHashes: true, rootDirectoryPath: mountH);
+        var srcPickerVm = new FolderPickerViewModel(rootedSrcClient, AccountRole.Source);
+        await srcPickerVm.InitializeAsync();
+        await ((AsyncRelayCommand)srcPickerVm.OpenChildCommand).ExecuteAsync(Assert.Single(srcPickerVm.ChildFolders, f => f.Name == "PhotoData"));
+        await ((AsyncRelayCommand)srcPickerVm.OpenChildCommand).ExecuteAsync(Assert.Single(srcPickerVm.ChildFolders, f => f.Name == "あ行"));
+        await ((AsyncRelayCommand)srcPickerVm.SelectCurrentCommand).ExecuteAsync();
+
+        var rootedDstClient = new LocalFileSystemDriveClient(cacheReadHashes: false, rootDirectoryPath: mountG);
+        var dstPickerVm = new FolderPickerViewModel(rootedDstClient, AccountRole.Destination);
+        await dstPickerVm.InitializeAsync();
+        await ((AsyncRelayCommand)dstPickerVm.SelectCurrentCommand).ExecuteAsync(); // MyDrive root of B (G:)
+
+        dialog.PickerResultsByRole[AccountRole.Source] = srcPickerVm.SelectedResolvedFolder!;
+        dialog.PickerResultsByRole[AccountRole.Destination] = dstPickerVm.SelectedResolvedFolder!;
+        await ((AsyncRelayCommand)vm.BrowseSourceFolderCommand).ExecuteAsync();
+        await ((AsyncRelayCommand)vm.BrowseDestFolderCommand).ExecuteAsync();
+
+        await ((AsyncRelayCommand)vm.ScanCommand).ExecuteAsync();
+        await ((AsyncRelayCommand)vm.StartCommand).ExecuteAsync();
+        Assert.True(vm.LastTransferResult!.IsFullyVerified);
+        Assert.Equal(fileBytes, await File.ReadAllBytesAsync(Path.Combine(mountG, "あ行", "a.jpg")));
+
+        var cmp = await AccountDriveComparisonService.CompareAsync(
+            rootedSrcClient,
+            srcSub,
+            rootedDstClient,
+            mountG,
+            new AccountDriveComparisonOptions(VerifySha256: true));
+        Assert.True(cmp.IsSafeToDeleteSource);
+        Assert.Equal(1, cmp.MatchedCount);
+
+        // Step 3: Verify two-sided SwapMountsCommand works cleanly and clears mismatched resolved folders
+        vm.SwapMountsCommand.Execute(null);
+        Assert.Equal(mountG, vm.SelectedSourceMount?.MyDriveRootPath);
+        Assert.Equal(mountH, vm.SelectedDestMount?.MyDriveRootPath);
+        Assert.Equal(string.Empty, vm.SourceFolderInput);
+        Assert.Equal(string.Empty, vm.DestFolderInput);
+        vm.SwapMountsCommand.Execute(null);
+        Assert.Equal(mountH, vm.SelectedSourceMount?.MyDriveRootPath);
+        Assert.Equal(mountG, vm.SelectedDestMount?.MyDriveRootPath);
+
+        // Step 4: Restarting with same settings restores Source = H: and Dest = G:
+        var vmRestarted = new MainViewModel(
+            themeService: null,
+            appInfoProvider: new AppInfoProvider(typeof(MainViewModel).Assembly),
+            secretStore: store,
+            repository: repo,
+            defaultTempFolderPath: Path.Combine(_tempDir, "ABTemp"),
+            settingsService: settings,
+            desktopDetector: detector);
+        Assert.Equal(mountH, vmRestarted.SelectedSourceMount?.MyDriveRootPath);
+        Assert.Equal(mountG, vmRestarted.SelectedDestMount?.MyDriveRootPath);
+
+        // Step 5: Not installed + 0 mounts -> stays in LocalFolder mode, shows error ONLY when clicking Google ドライブ起動
         var noDesktopDetector = new FakeDesktopDetector { IsInstalled = false, Mounts = [] };
-        var vmDefault = new MainViewModel(
+        var vmNotInstalled = new MainViewModel(
             themeService: null,
             appInfoProvider: new AppInfoProvider(typeof(MainViewModel).Assembly),
             secretStore: store,
@@ -562,11 +651,12 @@ public sealed class V120LocalFolderModeTests : IDisposable
             settingsService: new InMemoryAppSettingsService(),
             desktopDetector: noDesktopDetector);
 
-        Assert.True(vmDefault.IsLocalFolderMode);
-        Assert.False(vmDefault.IsOAuthModeEnabled);
-        Assert.DoesNotContain("OAuth", vmDefault.DesktopConnectionStatusText, StringComparison.OrdinalIgnoreCase);
+        Assert.True(vmNotInstalled.IsLocalFolderMode);
+        Assert.False(vmNotInstalled.IsOAuthModeEnabled);
+        Assert.True(vmNotInstalled.SelectedSourceMount?.IsUnselected);
+        Assert.True(vmNotInstalled.SelectedDestMount?.IsUnselected);
 
-        // Explicit CLI override (--mode=oauth) can still opt in for internal/CLI compatibility
+        // Explicit CLI override (--mode=oauth) still opts in for internal/CLI compatibility
         var vmOAuthOverride = new MainViewModel(
             themeService: null,
             appInfoProvider: new AppInfoProvider(typeof(MainViewModel).Assembly),
@@ -582,7 +672,7 @@ public sealed class V120LocalFolderModeTests : IDisposable
     }
 
     [Fact]
-    public void MainWindow_DefaultUi_HidesAllOAuthControls_ShowsFourDesktopCards_LightAndDark_AndOpensFolderPicker()
+    public void MainWindow_DefaultUi_HidesAllOAuthAndStatusClutter_ShowsFourCleanCards_LightAndDark_AndOpensFolderPicker()
     {
         var mountG = Path.Combine(_tempDir, "UiG", "マイドライブ");
         var mountH = Path.Combine(_tempDir, "UiH", "マイドライブ");
@@ -595,8 +685,8 @@ public sealed class V120LocalFolderModeTests : IDisposable
             IsInstalled = true,
             Mounts =
             [
-                new(mountG, Path.Combine(_tempDir, "UiG") + Path.DirectorySeparatorChar, mountG, "Google ドライブ", $"Google ドライブ (G:) — {mountG}"),
-                new(mountH, Path.Combine(_tempDir, "UiH") + Path.DirectorySeparatorChar, mountH, "Google ドライブ", $"Google ドライブ (H:) — {mountH}")
+                new(mountG, Path.Combine(_tempDir, "UiG") + Path.DirectorySeparatorChar, mountG, "Google ドライブ", "accountB@example.com - Google Drive (G:)"),
+                new(mountH, Path.Combine(_tempDir, "UiH") + Path.DirectorySeparatorChar, mountH, "Google ドライブ", "accountA@example.com - Google Drive (H:)")
             ]
         };
 
@@ -654,6 +744,9 @@ public sealed class V120LocalFolderModeTests : IDisposable
                     Assert.True(card3!.IsVisible);
                     Assert.True(card4!.IsVisible);
 
+                    // DesktopConnectionStatusText is completely removed from XAML
+                    Assert.Null(FindTextBlock(win, vm.DesktopConnectionStatusText));
+
                     // Legacy OAuth cards must remain Collapsed (not visible)
                     var oauthCard1 = FindTextBlock(win, UiStrings.SectionOAuthTitle);
                     var oauthCard2 = FindTextBlock(win, UiStrings.SectionAccountsTitle);
@@ -662,11 +755,12 @@ public sealed class V120LocalFolderModeTests : IDisposable
                     Assert.False(oauthCard1!.IsVisible);
                     Assert.False(oauthCard2!.IsVisible);
 
-                    // Zero visible TextBlock / Button / MenuItem contains "OAuth" or "client_secret"
+                    // Zero visible TextBlock / Button / MenuItem contains "OAuth", "client_secret", or "フォルダ直接指定"
                     foreach (var tb in FindVisualChildren<TextBlock>(win).Where(t => t.IsVisible))
                     {
                         Assert.DoesNotContain("OAuth", tb.Text, StringComparison.OrdinalIgnoreCase);
                         Assert.DoesNotContain("client_secret", tb.Text, StringComparison.OrdinalIgnoreCase);
+                        Assert.DoesNotContain("フォルダ直接指定", tb.Text, StringComparison.OrdinalIgnoreCase);
                     }
 
                     foreach (var btn in FindVisualChildren<Button>(win).Where(b => b.IsVisible))
@@ -674,6 +768,7 @@ public sealed class V120LocalFolderModeTests : IDisposable
                         var contentText = btn.Content?.ToString() ?? string.Empty;
                         Assert.DoesNotContain("OAuth", contentText, StringComparison.OrdinalIgnoreCase);
                         Assert.DoesNotContain("client_secret", contentText, StringComparison.OrdinalIgnoreCase);
+                        Assert.DoesNotContain("フォルダ直接指定", contentText, StringComparison.OrdinalIgnoreCase);
                     }
 
                     var allMenuItems = EnumerateAllMenuItems(win).ToList();
@@ -684,9 +779,10 @@ public sealed class V120LocalFolderModeTests : IDisposable
                         var headerText = mi.Header?.ToString() ?? string.Empty;
                         Assert.DoesNotContain("OAuth", headerText, StringComparison.OrdinalIgnoreCase);
                         Assert.DoesNotContain("client_secret", headerText, StringComparison.OrdinalIgnoreCase);
+                        Assert.DoesNotContain("フォルダ直接指定", headerText, StringComparison.OrdinalIgnoreCase);
                     }
 
-                    // All ComboBoxes render DisplayName cleanly without record ToString() leaks
+                    // All ComboBoxes render DisplayName ("未選択" initially) cleanly without record ToString() leaks
                     var comboBoxes = FindVisualChildren<ComboBox>(win).ToList();
                     Assert.Equal(4, comboBoxes.Count);
                     foreach (var cb in comboBoxes)
@@ -694,6 +790,26 @@ public sealed class V120LocalFolderModeTests : IDisposable
                         Assert.DoesNotContain("MountedGoogleDriveInfo", cb.Text, StringComparison.Ordinal);
                         Assert.DoesNotContain("EnumOption", cb.Text, StringComparison.Ordinal);
                     }
+
+                    // Warning banner: Collapsed when Unselected, Collapsed when different drives, Visible ONLY when same drive
+                    var warningTb = FindTextBlockByBindingPath(win, nameof(MainViewModel.DesktopMountWarningText));
+                    Assert.NotNull(warningTb);
+                    Assert.False(warningTb!.IsVisible);
+
+                    vm.SelectedSourceMount = vm.SourceMountOptions.Single(m => !m.IsUnselected && m.MyDriveRootPath == mountG);
+                    vm.SelectedDestMount = vm.DestMountOptions.Single(m => !m.IsUnselected && m.MyDriveRootPath == mountG);
+                    PumpDispatcher();
+                    Assert.True(warningTb.IsVisible);
+                    Assert.Equal(UiStrings.DesktopWarningSameMount, warningTb.Text);
+
+                    vm.SelectedDestMount = vm.DestMountOptions.Single(m => !m.IsUnselected && m.MyDriveRootPath == mountH);
+                    PumpDispatcher();
+                    Assert.False(warningTb.IsVisible);
+
+                    // Reset selections to Unselected so memSettings stays clean for Dark iteration
+                    vm.SelectedSourceMount = vm.SourceMountOptions[0];
+                    vm.SelectedDestMount = vm.DestMountOptions[0];
+                    PumpDispatcher();
 
                     // FolderPickerWindow opens cleanly on rooted LocalFileSystemDriveClient
                     var rootedClient = new LocalFileSystemDriveClient(cacheReadHashes: true, rootDirectoryPath: mountG);
@@ -729,6 +845,20 @@ public sealed class V120LocalFolderModeTests : IDisposable
                 }
             }
         });
+    }
+
+    private static TextBlock? FindTextBlockByBindingPath(DependencyObject root, string bindingPath)
+    {
+        foreach (var tb in FindVisualChildren<TextBlock>(root))
+        {
+            var binding = System.Windows.Data.BindingOperations.GetBinding(tb, TextBlock.TextProperty);
+            if (binding is not null && string.Equals(binding.Path.Path, bindingPath, StringComparison.Ordinal))
+            {
+                return tb;
+            }
+        }
+
+        return null;
     }
 
     private static IEnumerable<MenuItem> EnumerateAllMenuItems(DependencyObject root)

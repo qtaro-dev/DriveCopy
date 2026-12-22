@@ -214,6 +214,10 @@ public sealed class ThemeAndHelpTests : IDisposable
             Assert.Contains(kw, fullText, StringComparison.Ordinal);
         }
 
+        Assert.DoesNotContain("OAuth", fullText, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("client_secret", fullText, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("フォルダ直接指定", fullText, StringComparison.OrdinalIgnoreCase);
+
         vm.SearchText = "ダークモード";
         Assert.NotEmpty(vm.Sections);
         Assert.Contains(vm.Sections, s => s.Title.Contains("テーマ", StringComparison.Ordinal));
@@ -229,7 +233,7 @@ public sealed class ThemeAndHelpTests : IDisposable
         string[] expectedImageNames =
         [
             "manual-01-workflow.png",
-            "manual-02-oauth-accounts.png",
+            "manual-02-drive-accounts.png",
             "manual-03-folder-picker.png",
             "manual-04-storage-parallel.png",
             "manual-05-scan-progress.png",

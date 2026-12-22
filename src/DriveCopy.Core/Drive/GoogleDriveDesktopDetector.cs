@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Runtime.InteropServices;
 using DriveCopy.Core.Resources;
 
 namespace DriveCopy.Core.Drive;
@@ -9,9 +10,13 @@ public sealed record MountedGoogleDriveInfo(
     string MyDriveRootPath,
     string VolumeLabel,
     string DisplayName,
-    bool IsCustomFolder = false)
+    bool IsCustomFolder = false,
+    bool IsUnselected = false)
 {
     public override string ToString() => DisplayName;
+
+    public static MountedGoogleDriveInfo CreateUnselected(string displayName) =>
+        new(string.Empty, string.Empty, string.Empty, string.Empty, displayName, IsCustomFolder: false, IsUnselected: true);
 }
 
 public interface IGoogleDriveDesktopDetector
@@ -154,11 +159,8 @@ public sealed class GoogleDriveDesktopDetector : IGoogleDriveDesktopDetector
 
                 var driveRootShort = driveRoot.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
                 var effectiveLabel = string.IsNullOrWhiteSpace(label) ? CoreStrings.DesktopDriveDefaultLabel : label;
-                var displayName = CoreStrings.Format(
-                    CoreStrings.DesktopDriveDisplayNameFormat,
-                    effectiveLabel,
-                    driveRootShort,
-                    normalizedId);
+                var displayName = TryGetShellDisplayName(driveRoot)
+                    ?? CoreStrings.Format(CoreStrings.DesktopDriveDisplayNameFormat, effectiveLabel, driveRootShort);
 
                 results.Add(new MountedGoogleDriveInfo(
                     Id: normalizedId,
@@ -204,8 +206,7 @@ public sealed class GoogleDriveDesktopDetector : IGoogleDriveDesktopDetector
                     var displayName = CoreStrings.Format(
                         CoreStrings.DesktopDriveDisplayNameFormat,
                         CoreStrings.DesktopDriveDefaultLabel,
-                        rootPart,
-                        normalizedId);
+                        rootPart);
 
                     results.Add(new MountedGoogleDriveInfo(
                         Id: normalizedId,
@@ -271,5 +272,51 @@ public sealed class GoogleDriveDesktopDetector : IGoogleDriveDesktopDetector
         return full.Length > root.Length
             ? full.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar)
             : full;
+    }
+
+    private const uint ShgfiDisplayName = 0x00000200;
+
+    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+    private struct ShFileInfo
+    {
+        public nint hIcon;
+        public int iIcon;
+        public uint dwAttributes;
+        [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 260)]
+        public string szDisplayName;
+        [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 80)]
+        public string szTypeName;
+    }
+
+    [DllImport("shell32.dll", CharSet = CharSet.Unicode, EntryPoint = "SHGetFileInfoW")]
+    private static extern nint SHGetFileInfoW(
+        string pszPath,
+        uint dwFileAttributes,
+        ref ShFileInfo psfi,
+        uint cbFileInfo,
+        uint uFlags);
+
+    private static string? TryGetShellDisplayName(string driveRoot)
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            return null;
+        }
+
+        try
+        {
+            var shfi = new ShFileInfo();
+            var hr = SHGetFileInfoW(driveRoot, 0, ref shfi, (uint)Marshal.SizeOf<ShFileInfo>(), ShgfiDisplayName);
+            if (hr != nint.Zero && !string.IsNullOrWhiteSpace(shfi.szDisplayName))
+            {
+                return shfi.szDisplayName.Trim();
+            }
+        }
+        catch
+        {
+            // Best-effort shell display name lookup only
+        }
+
+        return null;
     }
 }

@@ -104,7 +104,7 @@
     <value>接続解除</value>
   </data>
   <data name="SectionFoldersTitle" xml:space="preserve">
-    <value>2. 対象フォルダ選択（パス入力またはフォルダ選択）</value>
+    <value>2. 対象フォルダ選択</value>
   </data>
   <data name="LabelSourceFolder" xml:space="preserve">
     <value>コピー元フォルダ:</value>
@@ -1187,5 +1187,20 @@ Windows 11 向けアプリケーションです。</value>
   </data>
   <data name="DialogSelectCustomMountDestTitle" xml:space="preserve">
     <value>コピー先として使う Google ドライブ／ローカルフォルダを選択</value>
+  </data>
+  <data name="AccountNotSelected" xml:space="preserve">
+    <value>未選択</value>
+  </data>
+  <data name="ButtonLaunchGoogleDrive" xml:space="preserve">
+    <value>Google ドライブ起動</value>
+  </data>
+  <data name="ButtonSwapDriveAccounts" xml:space="preserve">
+    <value>入れ替え</value>
+  </data>
+  <data name="DesktopWarningSameMount" xml:space="preserve">
+    <value>コピー元とコピー先に同じドライブが選択されています。</value>
+  </data>
+  <data name="DesktopErrorNotInstalled" xml:space="preserve">
+    <value>パソコン版 Google ドライブが見つかりません。インストールしてログインしてください。</value>
   </data>
 </root>
