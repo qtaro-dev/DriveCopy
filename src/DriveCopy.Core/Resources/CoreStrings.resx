@@ -406,4 +406,31 @@
   <data name="AccountCompareReasonExtensionFilterDest" xml:space="preserve">
     <value>メディア拡張子フィルタ対象外のため除外（コピー先）</value>
   </data>
+  <data name="LocalSkipReasonAccessDenied" xml:space="preserve">
+    <value>スキップ（アクセス権不足）: {0} — {1}</value>
+  </data>
+  <data name="LocalSkipReasonNotFound" xml:space="preserve">
+    <value>スキップ（対象が見つからないか移動済み）: {0} — {1}</value>
+  </data>
+  <data name="LocalSkipReasonLocked" xml:space="preserve">
+    <value>スキップ（ロック中・他のアプリで使用中）: {0} — {1}</value>
+  </data>
+  <data name="LocalSkipReasonCloudUnavailable" xml:space="preserve">
+    <value>スキップ（クラウドドライブ読み込み不能）: {0} — {1}</value>
+  </data>
+  <data name="LocalSkipReasonUnreadableIo" xml:space="preserve">
+    <value>スキップ（読み込み不能）: {0} — {1}</value>
+  </data>
+  <data name="LocalInvalidFolderPath" xml:space="preserve">
+    <value>有効なローカルフォルダパスを指定してください: {0}</value>
+  </data>
+  <data name="LocalInvalidChildName" xml:space="preserve">
+    <value>無効なフォルダまたはファイル名です: {0}</value>
+  </data>
+  <data name="LocalUploadSessionInvalid" xml:space="preserve">
+    <value>ローカルアップロードセッションが無効です。</value>
+  </data>
+  <data name="AccountComparePhaseHashing" xml:space="preserve">
+    <value>SHA-256 ハッシュ照合中...</value>
+  </data>
 </root>

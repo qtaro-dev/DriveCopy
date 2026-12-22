@@ -111,14 +111,17 @@ public sealed class WpfDialogService : IDialogService
         win.ShowDialog();
     }
 
-    public string? SelectLocalFolder(string? initialPath)
+    public string? SelectLocalFolder(string? initialPath) =>
+        SelectLocalFolder(initialPath, title: null);
+
+    public string? SelectLocalFolder(string? initialPath, string? title)
     {
         var dialog = new OpenFolderDialog
         {
-            Title = UiStrings.DialogSelectTempFolderTitle,
+            Title = string.IsNullOrWhiteSpace(title) ? UiStrings.DialogSelectTempFolderTitle : title,
             InitialDirectory = !string.IsNullOrWhiteSpace(initialPath) && Directory.Exists(initialPath)
                 ? initialPath
-                : Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData)
+                : Environment.GetFolderPath(Environment.SpecialFolder.UserProfile)
         };
 
         return dialog.ShowDialog(GetActiveOwner()) == true ? dialog.FolderName : null;

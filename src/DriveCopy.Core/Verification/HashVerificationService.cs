@@ -139,12 +139,16 @@ public sealed class HashVerificationService : IHashVerificationService
             return true;
         }
 
-        if (!string.Equals(before.Sha256Checksum, current.Sha256Checksum, StringComparison.OrdinalIgnoreCase))
+        if (!string.IsNullOrWhiteSpace(before.Sha256Checksum) &&
+            !string.IsNullOrWhiteSpace(current.Sha256Checksum) &&
+            !string.Equals(before.Sha256Checksum, current.Sha256Checksum, StringComparison.OrdinalIgnoreCase))
         {
             return true;
         }
 
-        if (!string.Equals(before.Md5Checksum, current.Md5Checksum, StringComparison.OrdinalIgnoreCase))
+        if (!string.IsNullOrWhiteSpace(before.Md5Checksum) &&
+            !string.IsNullOrWhiteSpace(current.Md5Checksum) &&
+            !string.Equals(before.Md5Checksum, current.Md5Checksum, StringComparison.OrdinalIgnoreCase))
         {
             return true;
         }

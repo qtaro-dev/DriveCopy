@@ -357,4 +357,21 @@ public static class UiStrings
     public static string SectionProgressCompareHint => GetString(nameof(SectionProgressCompareHint));
     public static string ScanStatusCancelled => GetString(nameof(ScanStatusCancelled));
     public static string StatusScanCancelled => GetString(nameof(StatusScanCancelled));
+    public static string MenuOperationMode => GetString(nameof(MenuOperationMode));
+    public static string MenuModeLocalFolder => GetString(nameof(MenuModeLocalFolder));
+    public static string MenuModeGoogleOAuth => GetString(nameof(MenuModeGoogleOAuth));
+    public static string AppSubtitleLocalMode => GetString(nameof(AppSubtitleLocalMode));
+    public static string SectionLocalFoldersTitle => GetString(nameof(SectionLocalFoldersTitle));
+    public static string LabelLocalSourceFolder => GetString(nameof(LabelLocalSourceFolder));
+    public static string LabelLocalDestFolder => GetString(nameof(LabelLocalDestFolder));
+    public static string ButtonBrowseLocalFolder => GetString(nameof(ButtonBrowseLocalFolder));
+    public static string DialogSelectLocalSourceFolderTitle => GetString(nameof(DialogSelectLocalSourceFolderTitle));
+    public static string DialogSelectLocalDestFolderTitle => GetString(nameof(DialogSelectLocalDestFolderTitle));
+    public static string LocalSourceAccountLabel => GetString(nameof(LocalSourceAccountLabel));
+    public static string LocalDestAccountLabel => GetString(nameof(LocalDestAccountLabel));
+    public static string ErrorLocalSameSourceAndDest => GetString(nameof(ErrorLocalSameSourceAndDest));
+    public static string ErrorLocalDestInsideSource => GetString(nameof(ErrorLocalDestInsideSource));
+    public static string ErrorLocalTempInsideSource => GetString(nameof(ErrorLocalTempInsideSource));
+    public static string AccountCompareLabelVerifySha256 => GetString(nameof(AccountCompareLabelVerifySha256));
+    public static string CliCompareLocalMissingArgs => GetString(nameof(CliCompareLocalMissingArgs));
 }

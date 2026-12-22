@@ -107,6 +107,7 @@ public sealed class MainViewModel : ViewModelBase
     private int _consecutiveLongTransferHits;
     private bool _isLongTransferWarningLatched;
     private bool _suppressSettingsSave;
+    private TransferBackendMode _backendMode;
 
     private string _sourceFolderInput = string.Empty;
     private string _destFolderInput = string.Empty;
@@ -181,7 +182,8 @@ public sealed class MainViewModel : ViewModelBase
         SqliteJobRepository? repository = null,
         CrashLogService? crashLogger = null,
         string? defaultTempFolderPath = null,
-        IAppSettingsService? settingsService = null)
+        IAppSettingsService? settingsService = null,
+        TransferBackendMode? backendModeOverride = null)
         : this(
             secretStore ?? new DpapiSecretStore(),
             new WpfDialogService(),
@@ -192,7 +194,8 @@ public sealed class MainViewModel : ViewModelBase
             repository,
             crashLogger,
             defaultTempFolderPath,
-            settingsService ?? new AppSettingsService())
+            settingsService ?? new AppSettingsService(),
+            backendModeOverride)
     {
     }
 
@@ -206,7 +209,8 @@ public sealed class MainViewModel : ViewModelBase
         SqliteJobRepository? repository,
         CrashLogService? crashLogger,
         string? defaultTempFolderPath,
-        IAppSettingsService? settingsService)
+        IAppSettingsService? settingsService,
+        TransferBackendMode? backendModeOverride)
         : this(
             secretStore,
             new GoogleOAuthService(secretStore),
@@ -220,7 +224,8 @@ public sealed class MainViewModel : ViewModelBase
             crashLogger,
             uiDispatcher: null,
             defaultTempFolderPath: defaultTempFolderPath,
-            settingsService: settingsService)
+            settingsService: settingsService,
+            backendMode: backendModeOverride ?? (settingsService ?? new AppSettingsService()).Load().BackendMode)
     {
     }
 
@@ -237,7 +242,8 @@ public sealed class MainViewModel : ViewModelBase
         CrashLogService? crashLogger = null,
         Dispatcher? uiDispatcher = null,
         string? defaultTempFolderPath = null,
-        IAppSettingsService? settingsService = null)
+        IAppSettingsService? settingsService = null,
+        TransferBackendMode backendMode = TransferBackendMode.GoogleDriveOAuth)
     {
         _secretStore = secretStore ?? throw new ArgumentNullException(nameof(secretStore));
         _oauthService = oauthService ?? throw new ArgumentNullException(nameof(oauthService));
@@ -256,6 +262,7 @@ public sealed class MainViewModel : ViewModelBase
             UiDispatcherHelper.InvokeOnUi(_uiDispatcher, RaiseThemeProperties, _crashLogger, "MainViewModel.ThemeChanged");
 
         var initialSettings = _settingsService.Load();
+        _backendMode = backendMode;
         _downloadParallelismText = initialSettings.DownloadParallelism.ToString(CultureInfo.InvariantCulture);
         _uploadParallelismText = initialSettings.UploadParallelism.ToString(CultureInfo.InvariantCulture);
         _verifyParallelismText = initialSettings.VerifyParallelism.ToString(CultureInfo.InvariantCulture);
@@ -301,19 +308,21 @@ public sealed class MainViewModel : ViewModelBase
         ReauthDestCommand = new AsyncRelayCommand(() => AuthenticateAccountAsync(AccountRole.Destination, true), () => !IsBusy && IsDestAuthenticated);
         DisconnectDestCommand = new AsyncRelayCommand(() => DisconnectAccountAsync(AccountRole.Destination), () => !IsBusy && IsDestAuthenticated);
 
-        ResolveSourceFolderCommand = new AsyncRelayCommand(() => ResolveFolderAsync(AccountRole.Source), () => !IsBusy && IsSourceAuthenticated);
-        BrowseSourceFolderCommand = new AsyncRelayCommand(() => BrowseFolderAsync(AccountRole.Source), () => !IsBusy && IsSourceAuthenticated);
-        ResolveDestFolderCommand = new AsyncRelayCommand(() => ResolveFolderAsync(AccountRole.Destination), () => !IsBusy && IsDestAuthenticated);
-        BrowseDestFolderCommand = new AsyncRelayCommand(() => BrowseFolderAsync(AccountRole.Destination), () => !IsBusy && IsDestAuthenticated);
+        ResolveSourceFolderCommand = new AsyncRelayCommand(() => ResolveFolderAsync(AccountRole.Source), () => !IsBusy && IsSourceReady);
+        BrowseSourceFolderCommand = new AsyncRelayCommand(() => BrowseFolderAsync(AccountRole.Source), () => !IsBusy && IsSourceReady);
+        ResolveDestFolderCommand = new AsyncRelayCommand(() => ResolveFolderAsync(AccountRole.Destination), () => !IsBusy && IsDestReady);
+        BrowseDestFolderCommand = new AsyncRelayCommand(() => BrowseFolderAsync(AccountRole.Destination), () => !IsBusy && IsDestReady);
         BrowseTempFolderCommand = new RelayCommand(BrowseTempFolder, () => !IsBusy);
 
         ScanCommand = new AsyncRelayCommand(
             ToggleOrRunScanAsync,
-            () => IsScanning || (!IsBusy && IsSourceAuthenticated && _resolvedSourceFolder is not null))
+            () => IsScanning || (!IsBusy && IsSourceReady && (_resolvedSourceFolder is not null || (IsLocalFolderMode && !string.IsNullOrWhiteSpace(SourceFolderInput)))))
         {
             AllowConcurrentExecution = true
         };
-        StartCommand = new AsyncRelayCommand(StartTransferAsync, () => !IsBusy && _lastScanSummary is not null && _resolvedDestFolder is not null);
+        StartCommand = new AsyncRelayCommand(
+            StartTransferAsync,
+            () => !IsBusy && _lastScanSummary is not null && (_resolvedDestFolder is not null || (IsLocalFolderMode && !string.IsNullOrWhiteSpace(DestFolderInput))));
         PauseCommand = new RelayCommand(PauseTransfer, () => IsBusy && _activeEngine is not null && !IsPaused);
         ResumeCommand = new AsyncRelayCommand(ResumeOrContinuePersistedJobAsync, () => (IsBusy && _activeEngine is not null && IsPaused) || (!IsBusy && CanResumePersistedJob));
         CancelCommand = new RelayCommand(CancelTransfer, () => IsBusy && _activeEngine is not null);
@@ -322,13 +331,15 @@ public sealed class MainViewModel : ViewModelBase
         ExportCsvCommand = new AsyncRelayCommand(ExportCsvAsync, () => _lastTransferResult is not null || _latestPersistedJob is not null || _historicalJobId is not null);
         CompareStructureCommand = new AsyncRelayCommand(
             CompareStructureAsync,
-            () => !IsBusy && IsDestAuthenticated && (_lastTransferResult is not null || _latestPersistedJob is not null || _historicalJobId is not null));
+            () => !IsBusy && IsDestReady && (_lastTransferResult is not null || _latestPersistedJob is not null || _historicalJobId is not null) && IsCurrentModeCompatibleWithActiveJob());
         CompareDrivesCommand = new AsyncRelayCommand(
             CompareDrivesAsync,
-            () => !IsBusy && IsSourceAuthenticated && IsDestAuthenticated && _resolvedSourceFolder is not null && _resolvedDestFolder is not null);
+            () => !IsBusy && IsSourceReady && IsDestReady && ((_resolvedSourceFolder is not null && _resolvedDestFolder is not null) || (IsLocalFolderMode && !string.IsNullOrWhiteSpace(SourceFolderInput) && !string.IsNullOrWhiteSpace(DestFolderInput))));
         SetSystemThemeCommand = new RelayCommand(() => _themeService.SetThemeMode(AppThemeMode.System));
         SetLightThemeCommand = new RelayCommand(() => _themeService.SetThemeMode(AppThemeMode.Light));
         SetDarkThemeCommand = new RelayCommand(() => _themeService.SetThemeMode(AppThemeMode.Dark));
+        SetLocalFolderModeCommand = new RelayCommand(() => SwitchBackendMode(TransferBackendMode.LocalFolder), () => !IsBusy);
+        SetOAuthModeCommand = new RelayCommand(() => SwitchBackendMode(TransferBackendMode.GoogleDriveOAuth), () => !IsBusy);
         OpenUserManualCommand = new RelayCommand(OpenUserManual);
         OpenAboutCommand = new RelayCommand(OpenAbout);
 
@@ -340,6 +351,19 @@ public sealed class MainViewModel : ViewModelBase
 
     public string OAuthConfigStatusText =>
         _clientConfig is null ? UiStrings.OAuthNotConfiguredLabel : UiStrings.OAuthConfiguredLabel;
+
+    public TransferBackendMode BackendMode => _backendMode;
+    public bool IsLocalFolderMode => _backendMode == TransferBackendMode.LocalFolder;
+    public bool IsOAuthModeEnabled => _backendMode == TransferBackendMode.GoogleDriveOAuth;
+
+    public string AppSubtitleText => IsLocalFolderMode ? UiStrings.AppSubtitleLocalMode : UiStrings.AppSubtitle;
+    public string SectionFoldersHeaderText => IsLocalFolderMode ? UiStrings.SectionLocalFoldersTitle : UiStrings.SectionFoldersTitle;
+    public string SourceFolderLabelText => IsLocalFolderMode ? UiStrings.LabelLocalSourceFolder : UiStrings.LabelSourceFolder;
+    public string DestFolderLabelText => IsLocalFolderMode ? UiStrings.LabelLocalDestFolder : UiStrings.LabelDestFolder;
+    public string BrowseFolderButtonText => IsLocalFolderMode ? UiStrings.ButtonBrowseLocalFolder : UiStrings.ButtonBrowseFolder;
+
+    private bool IsSourceReady => IsLocalFolderMode || IsSourceAuthenticated;
+    private bool IsDestReady => IsLocalFolderMode || IsDestAuthenticated;
 
     public bool IsSourceAuthenticated => _sourceAbout is not null;
     public bool IsDestAuthenticated => _destAbout is not null;
@@ -846,13 +870,26 @@ public sealed class MainViewModel : ViewModelBase
 
     private bool HasRetryableItems =>
         _lastTransferResult is not null &&
+        IsCurrentModeCompatibleWithActiveJob() &&
         _lastTransferResult.Records.Any(r => r.State is TransferItemState.Failed or TransferItemState.Cancelled or TransferItemState.Pending or TransferItemState.InProgress);
 
     private bool CanResumePersistedJob =>
         _latestPersistedJob is not null &&
-        IsSourceAuthenticated &&
-        IsDestAuthenticated &&
+        IsSourceReady &&
+        IsDestReady &&
         HasRetryableItems;
+
+    private bool IsCurrentModeCompatibleWithActiveJob()
+    {
+        var sourceId = _latestPersistedJob?.SourceFolderId
+            ?? _lastTransferResult?.Records.FirstOrDefault()?.Item.Metadata.Id;
+        if (string.IsNullOrWhiteSpace(sourceId))
+        {
+            return true;
+        }
+
+        return IsLocalFolderMode == Path.IsPathRooted(sourceId);
+    }
 
     public ICommand ConfigureOAuthCommand { get; }
     public ICommand AuthenticateSourceCommand { get; }
@@ -881,6 +918,8 @@ public sealed class MainViewModel : ViewModelBase
     public ICommand SetSystemThemeCommand { get; }
     public ICommand SetLightThemeCommand { get; }
     public ICommand SetDarkThemeCommand { get; }
+    public ICommand SetLocalFolderModeCommand { get; }
+    public ICommand SetOAuthModeCommand { get; }
     public ICommand OpenUserManualCommand { get; }
     public ICommand OpenAboutCommand { get; }
 
@@ -892,17 +931,9 @@ public sealed class MainViewModel : ViewModelBase
     {
         try
         {
-            _clientConfig = await _oauthService.LoadClientConfigAsync().ConfigureAwait(true);
-            OnPropertyChanged(nameof(OAuthConfigStatusText));
-
-            if (await _oauthService.HasSessionAsync(AccountRole.Source).ConfigureAwait(true))
+            if (IsOAuthModeEnabled)
             {
-                await TryRefreshAboutAsync(AccountRole.Source).ConfigureAwait(true);
-            }
-
-            if (await _oauthService.HasSessionAsync(AccountRole.Destination).ConfigureAwait(true))
-            {
-                await TryRefreshAboutAsync(AccountRole.Destination).ConfigureAwait(true);
+                await RefreshOAuthStateAsync().ConfigureAwait(true);
             }
 
             _suppressSettingsSave = true;
@@ -926,6 +957,22 @@ public sealed class MainViewModel : ViewModelBase
         {
             RefreshQuotaMetrics();
             RaiseAllCommandCanExecute();
+        }
+    }
+
+    private async Task RefreshOAuthStateAsync()
+    {
+        _clientConfig = await _oauthService.LoadClientConfigAsync().ConfigureAwait(true);
+        OnPropertyChanged(nameof(OAuthConfigStatusText));
+
+        if (_sourceAbout is null && await _oauthService.HasSessionAsync(AccountRole.Source).ConfigureAwait(true))
+        {
+            await TryRefreshAboutAsync(AccountRole.Source).ConfigureAwait(true);
+        }
+
+        if (_destAbout is null && await _oauthService.HasSessionAsync(AccountRole.Destination).ConfigureAwait(true))
+        {
+            await TryRefreshAboutAsync(AccountRole.Destination).ConfigureAwait(true);
         }
     }
 
@@ -1053,6 +1100,14 @@ public sealed class MainViewModel : ViewModelBase
         IsBusy = true;
         try
         {
+            if (IsLocalFolderMode)
+            {
+                var localClient = CreateDriveClient(role);
+                var localResolved = await _folderResolver.ResolveFolderAsync(localClient, input).ConfigureAwait(true);
+                ApplyResolvedFolder(role, localResolved);
+                return;
+            }
+
             var extractedId = DriveFolderInputParser.ExtractFolderId(input);
             if (role == AccountRole.Source && string.Equals(extractedId, "root", StringComparison.OrdinalIgnoreCase))
             {
@@ -1104,11 +1159,28 @@ public sealed class MainViewModel : ViewModelBase
         }
     }
 
-    private Task BrowseFolderAsync(AccountRole role)
+    private async Task BrowseFolderAsync(AccountRole role)
     {
         try
         {
             var client = CreateDriveClient(role);
+            if (IsLocalFolderMode)
+            {
+                var currentPath = role == AccountRole.Source
+                    ? (_resolvedSourceFolder?.Id ?? SourceFolderInput)
+                    : (_resolvedDestFolder?.Id ?? DestFolderInput);
+                var title = role == AccountRole.Source
+                    ? UiStrings.DialogSelectLocalSourceFolderTitle
+                    : UiStrings.DialogSelectLocalDestFolderTitle;
+                var selectedPath = _dialogService.SelectLocalFolder(currentPath, title);
+                if (!string.IsNullOrWhiteSpace(selectedPath))
+                {
+                    var localResolved = await _folderResolver.ResolveFolderAsync(client, selectedPath).ConfigureAwait(true);
+                    ApplyResolvedFolder(role, localResolved);
+                }
+                return;
+            }
+
             var initialFolderId = role == AccountRole.Source ? _resolvedSourceFolder?.Id : _resolvedDestFolder?.Id;
             var resolved = _dialogService.ShowFolderPickerDialog(client, role, initialFolderId);
             if (resolved is not null)
@@ -1120,8 +1192,39 @@ public sealed class MainViewModel : ViewModelBase
         {
             _dialogService.ShowError(SecretRedactor.RedactException(ex));
         }
+    }
 
-        return Task.CompletedTask;
+    private async Task<bool> TryAutoResolveLocalFolderIfNeededAsync(AccountRole role, bool invalidateScanIfChanged = true)
+    {
+        if (!IsLocalFolderMode)
+        {
+            return true;
+        }
+
+        var existing = role == AccountRole.Source ? _resolvedSourceFolder : _resolvedDestFolder;
+        if (existing is not null)
+        {
+            return true;
+        }
+
+        var input = role == AccountRole.Source ? SourceFolderInput : DestFolderInput;
+        if (string.IsNullOrWhiteSpace(input))
+        {
+            return false;
+        }
+
+        try
+        {
+            var client = CreateDriveClient(role);
+            var resolved = await _folderResolver.ResolveFolderAsync(client, input).ConfigureAwait(true);
+            ApplyResolvedFolder(role, resolved, invalidateScanIfChanged);
+            return true;
+        }
+        catch (Exception ex)
+        {
+            _dialogService.ShowError(SecretRedactor.RedactException(ex));
+            return false;
+        }
     }
 
     private void BrowseTempFolder()
@@ -1153,9 +1256,18 @@ public sealed class MainViewModel : ViewModelBase
 
     private async Task ScanAsync()
     {
-        if (!IsSourceAuthenticated || _resolvedSourceFolder is null)
+        if (!IsSourceReady)
         {
-            _dialogService.ShowError(UiStrings.ErrorFoldersNotResolved);
+            _dialogService.ShowError(UiStrings.ErrorAccountNotAuthenticated);
+            return;
+        }
+
+        if (!await TryAutoResolveLocalFolderIfNeededAsync(AccountRole.Source).ConfigureAwait(true) || _resolvedSourceFolder is null)
+        {
+            if (_resolvedSourceFolder is null && string.IsNullOrWhiteSpace(SourceFolderInput))
+            {
+                _dialogService.ShowError(UiStrings.ErrorFoldersNotResolved);
+            }
             return;
         }
 
@@ -1235,9 +1347,14 @@ public sealed class MainViewModel : ViewModelBase
 
     private async Task StartTransferAsync()
     {
-        if (!IsSourceAuthenticated || !IsDestAuthenticated)
+        if (!IsSourceReady || !IsDestReady)
         {
             _dialogService.ShowError(UiStrings.ErrorAccountNotAuthenticated);
+            return;
+        }
+
+        if (!await TryAutoResolveLocalFolderIfNeededAsync(AccountRole.Destination, invalidateScanIfChanged: false).ConfigureAwait(true))
+        {
             return;
         }
 
@@ -1253,6 +1370,11 @@ public sealed class MainViewModel : ViewModelBase
             return;
         }
 
+        if (IsLocalFolderMode && !ValidateLocalFolderSelfContainment(_resolvedSourceFolder.Id, _resolvedDestFolder.Id, TempFolderPath))
+        {
+            return;
+        }
+
         if (!TryParseTransferSettings(out var maxQuotaBytes, out var quotaGb, out var dlParallelism, out var ulParallelism, out var verParallelism))
         {
             return;
@@ -1263,9 +1385,12 @@ public sealed class MainViewModel : ViewModelBase
         var preEstimate = TransferDurationEstimator.EstimatePreTransfer(_lastScanSummary, stats, dlParallelism, ulParallelism, verParallelism);
         _lastPreTransferEstimate = preEstimate;
 
+        var srcAccountLabel = IsLocalFolderMode ? UiStrings.LocalSourceAccountLabel : SourceAccountDisplay;
+        var dstAccountLabel = IsLocalFolderMode ? UiStrings.LocalDestAccountLabel : DestAccountDisplay;
+
         var confirmVm = new PreStartConfirmViewModel(
-            SourceAccountDisplay,
-            DestAccountDisplay,
+            srcAccountLabel,
+            dstAccountLabel,
             _resolvedSourceFolder.FullPath,
             _resolvedDestFolder.FullPath,
             UiStrings.Format(UiStrings.PreStartHierarchyFormat, _resolvedDestFolder.FullPath, _lastScanSummary.SourceRoot.Name),
@@ -1598,18 +1723,24 @@ public sealed class MainViewModel : ViewModelBase
         }
     }
 
-    private Task CompareDrivesAsync()
+    private async Task CompareDrivesAsync()
     {
-        if (!IsSourceAuthenticated || !IsDestAuthenticated)
+        if (!IsSourceReady || !IsDestReady)
         {
             _dialogService.ShowError(UiStrings.ErrorAccountNotAuthenticated);
-            return Task.CompletedTask;
+            return;
+        }
+
+        if (!await TryAutoResolveLocalFolderIfNeededAsync(AccountRole.Source).ConfigureAwait(true) ||
+            !await TryAutoResolveLocalFolderIfNeededAsync(AccountRole.Destination).ConfigureAwait(true))
+        {
+            return;
         }
 
         if (_resolvedSourceFolder is null || _resolvedDestFolder is null)
         {
             _dialogService.ShowError(UiStrings.ErrorFoldersNotResolved);
-            return Task.CompletedTask;
+            return;
         }
 
         var sourceId = _resolvedSourceFolder.Id;
@@ -1622,24 +1753,25 @@ public sealed class MainViewModel : ViewModelBase
         var options = new AccountDriveComparisonOptions(
             ExcludeSystemFiles: DefaultExcludeSystemFiles,
             MediaFilesOnly: DefaultMediaFilesOnly,
-            MaxScanParallelism: DriveTreeScanner.DefaultScanParallelism);
+            MaxScanParallelism: DriveTreeScanner.DefaultScanParallelism,
+            VerifySha256: true);
 
         var vm = new AccountDriveComparisonViewModel(
             _dialogService,
-            (progress, ct) => AccountDriveComparisonService.ScanTreesAsync(
+            (verifySha256, progress, ct) => AccountDriveComparisonService.ScanTreesAsync(
                 CreateDriveClient(AccountRole.Source),
                 sourceId,
                 CreateDriveClient(AccountRole.Destination),
                 destId,
                 options.MaxScanParallelism,
                 progress,
-                ct),
+                ct,
+                verifySha256),
             options,
             initialPathsText,
             _uiDispatcher);
 
         _dialogService.ShowAccountDriveComparisonDialog(vm);
-        return Task.CompletedTask;
     }
 
     private async Task LoadPersistedJobStateAsync()
@@ -1667,8 +1799,13 @@ public sealed class MainViewModel : ViewModelBase
             }
         }
 
-        _latestPersistedJob = job;
         _historicalJobId = job.JobId;
+        if (IsLocalFolderMode != Path.IsPathRooted(job.SourceFolderId))
+        {
+            return;
+        }
+
+        _latestPersistedJob = job;
         var records = items.Select(i => i.ToTransferItemRecord()).ToList();
 
         var folderMap = records
@@ -2263,7 +2400,7 @@ public sealed class MainViewModel : ViewModelBase
         RaiseAllCommandCanExecute();
     }
 
-    private void ApplyResolvedFolder(AccountRole role, ResolvedFolderInfo resolved)
+    private void ApplyResolvedFolder(AccountRole role, ResolvedFolderInfo resolved, bool invalidateScanIfChanged = true)
     {
         var changed = false;
         if (role == AccountRole.Source)
@@ -2276,14 +2413,25 @@ public sealed class MainViewModel : ViewModelBase
             OnPropertyChanged(nameof(SourceFolderResolvedPath));
             if (!_suppressSettingsSave)
             {
-                SaveUpdatedSettings(s => s with
+                if (IsLocalFolderMode)
                 {
-                    LastSourceFolderId = resolved.Id,
-                    LastSourceFolderName = resolved.Name,
-                    LastSourceFolderPath = resolved.FullPath,
-                    LastSourceAccountEmail = _sourceAbout?.EmailAddress,
-                    LastFolderUpdatedAtUtc = DateTimeOffset.UtcNow
-                });
+                    SaveUpdatedSettings(s => s with
+                    {
+                        LastLocalSourceFolderPath = resolved.Id,
+                        LastFolderUpdatedAtUtc = DateTimeOffset.UtcNow
+                    });
+                }
+                else
+                {
+                    SaveUpdatedSettings(s => s with
+                    {
+                        LastSourceFolderId = resolved.Id,
+                        LastSourceFolderName = resolved.Name,
+                        LastSourceFolderPath = resolved.FullPath,
+                        LastSourceAccountEmail = _sourceAbout?.EmailAddress,
+                        LastFolderUpdatedAtUtc = DateTimeOffset.UtcNow
+                    });
+                }
             }
         }
         else
@@ -2296,18 +2444,29 @@ public sealed class MainViewModel : ViewModelBase
             OnPropertyChanged(nameof(DestFolderResolvedPath));
             if (!_suppressSettingsSave)
             {
-                SaveUpdatedSettings(s => s with
+                if (IsLocalFolderMode)
                 {
-                    LastDestFolderId = resolved.Id,
-                    LastDestFolderName = resolved.Name,
-                    LastDestFolderPath = resolved.FullPath,
-                    LastDestAccountEmail = _destAbout?.EmailAddress,
-                    LastFolderUpdatedAtUtc = DateTimeOffset.UtcNow
-                });
+                    SaveUpdatedSettings(s => s with
+                    {
+                        LastLocalDestFolderPath = resolved.Id,
+                        LastFolderUpdatedAtUtc = DateTimeOffset.UtcNow
+                    });
+                }
+                else
+                {
+                    SaveUpdatedSettings(s => s with
+                    {
+                        LastDestFolderId = resolved.Id,
+                        LastDestFolderName = resolved.Name,
+                        LastDestFolderPath = resolved.FullPath,
+                        LastDestAccountEmail = _destAbout?.EmailAddress,
+                        LastFolderUpdatedAtUtc = DateTimeOffset.UtcNow
+                    });
+                }
             }
         }
 
-        if (changed)
+        if (changed && invalidateScanIfChanged)
         {
             InvalidateScanSummary();
         }
@@ -2338,49 +2497,92 @@ public sealed class MainViewModel : ViewModelBase
         var prevJobDestId = _latestPersistedJob?.DestParentId;
         var restoredDiffersFromJob = false;
 
-        if (IsSourceAuthenticated &&
-            !string.IsNullOrWhiteSpace(s.LastSourceFolderId) &&
-            (string.IsNullOrWhiteSpace(s.LastSourceAccountEmail) ||
-             string.Equals(_sourceAbout?.EmailAddress, s.LastSourceAccountEmail, StringComparison.OrdinalIgnoreCase)))
+        if (IsLocalFolderMode)
         {
-            var restoredName = !string.IsNullOrWhiteSpace(s.LastSourceFolderName) ? s.LastSourceFolderName : s.LastSourceFolderId;
-            var restoredPath = !string.IsNullOrWhiteSpace(s.LastSourceFolderPath) ? s.LastSourceFolderPath : restoredName;
-            _resolvedSourceFolder = new ResolvedFolderInfo(
-                s.LastSourceFolderId,
-                restoredName,
-                restoredPath,
-                new DriveFileMetadata { Id = s.LastSourceFolderId, Name = restoredName, MimeType = DriveFileMetadata.FolderMimeType });
-            _sourceFolderInput = s.LastSourceFolderId;
-            OnPropertyChanged(nameof(SourceFolderInput));
-            OnPropertyChanged(nameof(SourceFolderResolvedName));
-            OnPropertyChanged(nameof(SourceFolderResolvedPath));
-
-            if (_latestPersistedJob is not null && !string.Equals(prevJobSourceId, s.LastSourceFolderId, StringComparison.Ordinal))
+            if (!string.IsNullOrWhiteSpace(s.LastLocalSourceFolderPath) && Directory.Exists(s.LastLocalSourceFolderPath))
             {
-                restoredDiffersFromJob = true;
+                var srcName = GetLocalDisplayName(s.LastLocalSourceFolderPath);
+                _resolvedSourceFolder = new ResolvedFolderInfo(
+                    s.LastLocalSourceFolderPath,
+                    srcName,
+                    s.LastLocalSourceFolderPath,
+                    new DriveFileMetadata { Id = s.LastLocalSourceFolderPath, Name = srcName, MimeType = DriveFileMetadata.FolderMimeType });
+                _sourceFolderInput = s.LastLocalSourceFolderPath;
+                OnPropertyChanged(nameof(SourceFolderInput));
+                OnPropertyChanged(nameof(SourceFolderResolvedName));
+                OnPropertyChanged(nameof(SourceFolderResolvedPath));
+
+                if (_latestPersistedJob is not null && !string.Equals(prevJobSourceId, s.LastLocalSourceFolderPath, StringComparison.OrdinalIgnoreCase))
+                {
+                    restoredDiffersFromJob = true;
+                }
+            }
+
+            if (!string.IsNullOrWhiteSpace(s.LastLocalDestFolderPath) && Directory.Exists(s.LastLocalDestFolderPath))
+            {
+                var dstName = GetLocalDisplayName(s.LastLocalDestFolderPath);
+                _resolvedDestFolder = new ResolvedFolderInfo(
+                    s.LastLocalDestFolderPath,
+                    dstName,
+                    s.LastLocalDestFolderPath,
+                    new DriveFileMetadata { Id = s.LastLocalDestFolderPath, Name = dstName, MimeType = DriveFileMetadata.FolderMimeType });
+                _destFolderInput = s.LastLocalDestFolderPath;
+                OnPropertyChanged(nameof(DestFolderInput));
+                OnPropertyChanged(nameof(DestFolderResolvedName));
+                OnPropertyChanged(nameof(DestFolderResolvedPath));
+
+                if (_latestPersistedJob is not null && !string.Equals(prevJobDestId, s.LastLocalDestFolderPath, StringComparison.OrdinalIgnoreCase))
+                {
+                    restoredDiffersFromJob = true;
+                }
             }
         }
-
-        if (IsDestAuthenticated &&
-            !string.IsNullOrWhiteSpace(s.LastDestFolderId) &&
-            (string.IsNullOrWhiteSpace(s.LastDestAccountEmail) ||
-             string.Equals(_destAbout?.EmailAddress, s.LastDestAccountEmail, StringComparison.OrdinalIgnoreCase)))
+        else
         {
-            var restoredName = !string.IsNullOrWhiteSpace(s.LastDestFolderName) ? s.LastDestFolderName : s.LastDestFolderId;
-            var restoredPath = !string.IsNullOrWhiteSpace(s.LastDestFolderPath) ? s.LastDestFolderPath : restoredName;
-            _resolvedDestFolder = new ResolvedFolderInfo(
-                s.LastDestFolderId,
-                restoredName,
-                restoredPath,
-                new DriveFileMetadata { Id = s.LastDestFolderId, Name = restoredName, MimeType = DriveFileMetadata.FolderMimeType });
-            _destFolderInput = s.LastDestFolderId;
-            OnPropertyChanged(nameof(DestFolderInput));
-            OnPropertyChanged(nameof(DestFolderResolvedName));
-            OnPropertyChanged(nameof(DestFolderResolvedPath));
-
-            if (_latestPersistedJob is not null && !string.Equals(prevJobDestId, s.LastDestFolderId, StringComparison.Ordinal))
+            if (IsSourceAuthenticated &&
+                !string.IsNullOrWhiteSpace(s.LastSourceFolderId) &&
+                (string.IsNullOrWhiteSpace(s.LastSourceAccountEmail) ||
+                 string.Equals(_sourceAbout?.EmailAddress, s.LastSourceAccountEmail, StringComparison.OrdinalIgnoreCase)))
             {
-                restoredDiffersFromJob = true;
+                var restoredName = !string.IsNullOrWhiteSpace(s.LastSourceFolderName) ? s.LastSourceFolderName : s.LastSourceFolderId;
+                var restoredPath = !string.IsNullOrWhiteSpace(s.LastSourceFolderPath) ? s.LastSourceFolderPath : restoredName;
+                _resolvedSourceFolder = new ResolvedFolderInfo(
+                    s.LastSourceFolderId,
+                    restoredName,
+                    restoredPath,
+                    new DriveFileMetadata { Id = s.LastSourceFolderId, Name = restoredName, MimeType = DriveFileMetadata.FolderMimeType });
+                _sourceFolderInput = s.LastSourceFolderId;
+                OnPropertyChanged(nameof(SourceFolderInput));
+                OnPropertyChanged(nameof(SourceFolderResolvedName));
+                OnPropertyChanged(nameof(SourceFolderResolvedPath));
+
+                if (_latestPersistedJob is not null && !string.Equals(prevJobSourceId, s.LastSourceFolderId, StringComparison.Ordinal))
+                {
+                    restoredDiffersFromJob = true;
+                }
+            }
+
+            if (IsDestAuthenticated &&
+                !string.IsNullOrWhiteSpace(s.LastDestFolderId) &&
+                (string.IsNullOrWhiteSpace(s.LastDestAccountEmail) ||
+                 string.Equals(_destAbout?.EmailAddress, s.LastDestAccountEmail, StringComparison.OrdinalIgnoreCase)))
+            {
+                var restoredName = !string.IsNullOrWhiteSpace(s.LastDestFolderName) ? s.LastDestFolderName : s.LastDestFolderId;
+                var restoredPath = !string.IsNullOrWhiteSpace(s.LastDestFolderPath) ? s.LastDestFolderPath : restoredName;
+                _resolvedDestFolder = new ResolvedFolderInfo(
+                    s.LastDestFolderId,
+                    restoredName,
+                    restoredPath,
+                    new DriveFileMetadata { Id = s.LastDestFolderId, Name = restoredName, MimeType = DriveFileMetadata.FolderMimeType });
+                _destFolderInput = s.LastDestFolderId;
+                OnPropertyChanged(nameof(DestFolderInput));
+                OnPropertyChanged(nameof(DestFolderResolvedName));
+                OnPropertyChanged(nameof(DestFolderResolvedPath));
+
+                if (_latestPersistedJob is not null && !string.Equals(prevJobDestId, s.LastDestFolderId, StringComparison.Ordinal))
+                {
+                    restoredDiffersFromJob = true;
+                }
             }
         }
 
@@ -2737,8 +2939,164 @@ public sealed class MainViewModel : ViewModelBase
         CurrentRelativePath = UiStrings.ValueUnprocessed;
     }
 
-    private GoogleDriveApiClient CreateDriveClient(AccountRole role) =>
-        new(role, _oauthService, _driveHttpClient, _driveEndpoints, _clientConfig);
+    private IGoogleDriveClient CreateDriveClient(AccountRole role) =>
+        IsLocalFolderMode
+            ? new LocalFileSystemDriveClient(cacheReadHashes: role == AccountRole.Source)
+            : new GoogleDriveApiClient(role, _oauthService, _driveHttpClient, _driveEndpoints, _clientConfig);
+
+    private void SwitchBackendMode(TransferBackendMode targetMode)
+    {
+        if (IsBusy || _backendMode == targetMode)
+        {
+            return;
+        }
+
+        _backendMode = targetMode;
+        SaveUpdatedSettings(s => s with { BackendMode = targetMode });
+
+        var prevSuppress = _suppressSettingsSave;
+        _suppressSettingsSave = true;
+        try
+        {
+            _resolvedSourceFolder = null;
+            _resolvedDestFolder = null;
+            _sourceFolderInput = string.Empty;
+            _destFolderInput = string.Empty;
+            OnPropertyChanged(nameof(SourceFolderInput));
+            OnPropertyChanged(nameof(SourceFolderResolvedName));
+            OnPropertyChanged(nameof(SourceFolderResolvedPath));
+            OnPropertyChanged(nameof(DestFolderInput));
+            OnPropertyChanged(nameof(DestFolderResolvedName));
+            OnPropertyChanged(nameof(DestFolderResolvedPath));
+
+            InvalidateScanSummary();
+            RestoreLastConfiguredFoldersFromSettings();
+        }
+        finally
+        {
+            _suppressSettingsSave = prevSuppress;
+        }
+
+        OnPropertyChanged(nameof(BackendMode));
+        OnPropertyChanged(nameof(IsLocalFolderMode));
+        OnPropertyChanged(nameof(IsOAuthModeEnabled));
+        OnPropertyChanged(nameof(AppSubtitleText));
+        OnPropertyChanged(nameof(SectionFoldersHeaderText));
+        OnPropertyChanged(nameof(SourceFolderLabelText));
+        OnPropertyChanged(nameof(DestFolderLabelText));
+        OnPropertyChanged(nameof(BrowseFolderButtonText));
+        RaiseAllCommandCanExecute();
+
+        if (targetMode == TransferBackendMode.GoogleDriveOAuth)
+        {
+            _ = RefreshOAuthStateSafeAsync();
+        }
+    }
+
+    private async Task RefreshOAuthStateSafeAsync()
+    {
+        try
+        {
+            await RefreshOAuthStateAsync().ConfigureAwait(true);
+            var prevSuppress = _suppressSettingsSave;
+            _suppressSettingsSave = true;
+            try
+            {
+                TryRestoreSavedFolderForRoleIfUnresolved(AccountRole.Source);
+                TryRestoreSavedFolderForRoleIfUnresolved(AccountRole.Destination);
+            }
+            finally
+            {
+                _suppressSettingsSave = prevSuppress;
+            }
+
+            RaiseAllCommandCanExecute();
+        }
+        catch
+        {
+            // Keep UI stable if OAuth store is empty or offline
+        }
+    }
+
+    private bool ValidateLocalFolderSelfContainment(string sourcePath, string destPath, string tempPath)
+    {
+        var normalizer = new LocalFileSystemDriveClient();
+        string normSrc;
+        string normDst;
+        try
+        {
+            normSrc = normalizer.NormalizeFolderPath(sourcePath);
+            normDst = normalizer.NormalizeFolderPath(destPath);
+        }
+        catch (Exception ex)
+        {
+            _dialogService.ShowError(SecretRedactor.RedactException(ex));
+            return false;
+        }
+
+        if (AreSameLocalPaths(normSrc, normDst))
+        {
+            _dialogService.ShowError(UiStrings.ErrorLocalSameSourceAndDest);
+            return false;
+        }
+
+        if (IsLocalSubPathOf(normDst, normSrc))
+        {
+            _dialogService.ShowError(UiStrings.ErrorLocalDestInsideSource);
+            return false;
+        }
+
+        if (!string.IsNullOrWhiteSpace(tempPath) && Path.IsPathRooted(tempPath))
+        {
+            try
+            {
+                var normTemp = normalizer.NormalizeFolderPath(tempPath);
+                if (AreSameLocalPaths(normTemp, normSrc) || IsLocalSubPathOf(normTemp, normSrc))
+                {
+                    _dialogService.ShowError(UiStrings.ErrorLocalTempInsideSource);
+                    return false;
+                }
+            }
+            catch
+            {
+                // Non-existent or invalid temp path will be caught by TempQuotaManager
+            }
+        }
+
+        return true;
+    }
+
+    private static bool AreSameLocalPaths(string pathA, string pathB)
+    {
+        var a = TrimTrailingSeparatorExceptRoot(pathA);
+        var b = TrimTrailingSeparatorExceptRoot(pathB);
+        return string.Equals(a, b, StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static bool IsLocalSubPathOf(string candidatePath, string parentPath)
+    {
+        var candidate = TrimTrailingSeparatorExceptRoot(candidatePath);
+        var parent = TrimTrailingSeparatorExceptRoot(parentPath);
+        var parentWithSep = parent.EndsWith(Path.DirectorySeparatorChar)
+            ? parent
+            : parent + Path.DirectorySeparatorChar;
+        return candidate.StartsWith(parentWithSep, StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static string TrimTrailingSeparatorExceptRoot(string fullPath)
+    {
+        var root = Path.GetPathRoot(fullPath) ?? string.Empty;
+        return fullPath.Length > root.Length
+            ? fullPath.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar)
+            : fullPath;
+    }
+
+    private static string GetLocalDisplayName(string fullPath)
+    {
+        var trimmed = fullPath.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+        var fileName = Path.GetFileName(trimmed);
+        return string.IsNullOrWhiteSpace(fileName) ? trimmed : fileName;
+    }
 
     private void OpenUserManual()
     {
@@ -2783,5 +3141,7 @@ public sealed class MainViewModel : ViewModelBase
         ((AsyncRelayCommand)ExportCsvCommand).RaiseCanExecuteChanged();
         ((AsyncRelayCommand)CompareStructureCommand).RaiseCanExecuteChanged();
         ((AsyncRelayCommand)CompareDrivesCommand).RaiseCanExecuteChanged();
+        ((RelayCommand)SetLocalFolderModeCommand).RaiseCanExecuteChanged();
+        ((RelayCommand)SetOAuthModeCommand).RaiseCanExecuteChanged();
     }
 }

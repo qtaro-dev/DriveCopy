@@ -51,6 +51,7 @@ public sealed class AccountDriveComparisonViewModel : ViewModelBase
     private readonly IDialogService _dialogService;
     private readonly Dispatcher? _uiDispatcher;
     private readonly Func<IProgress<AccountComparisonProgress>, CancellationToken, Task<AccountDriveComparisonSession>>? _scanRunner;
+    private readonly Func<bool, IProgress<AccountComparisonProgress>, CancellationToken, Task<AccountDriveComparisonSession>>? _scanRunnerWithShaOption;
     private readonly int _maxScanParallelism;
     private readonly Lock _scanSync = new();
 
@@ -70,6 +71,8 @@ public sealed class AccountDriveComparisonViewModel : ViewModelBase
     private bool _isScanning;
     private bool _excludeSystemFiles = true;
     private bool _mediaFilesOnly;
+    private bool _verifySha256 = true;
+    private bool _sessionHasSha256Computed = true;
     private string _searchText = string.Empty;
     private AccountComparisonFilterOption _selectedOutcomeFilter;
 
@@ -91,7 +94,7 @@ public sealed class AccountDriveComparisonViewModel : ViewModelBase
         : this(dialogService, uiDispatcher, initialOptions)
     {
         _session = session ?? throw new ArgumentNullException(nameof(session));
-        var report = _session.Evaluate(new AccountDriveComparisonOptions(_excludeSystemFiles, _mediaFilesOnly, _maxScanParallelism));
+        var report = _session.Evaluate(new AccountDriveComparisonOptions(_excludeSystemFiles, _mediaFilesOnly, _maxScanParallelism, _verifySha256));
         ApplyReport(report, autoSelectIssueFilter: true);
     }
 
@@ -107,6 +110,18 @@ public sealed class AccountDriveComparisonViewModel : ViewModelBase
         _comparedPathsText = initialPathsText ?? string.Empty;
     }
 
+    public AccountDriveComparisonViewModel(
+        IDialogService dialogService,
+        Func<bool, IProgress<AccountComparisonProgress>, CancellationToken, Task<AccountDriveComparisonSession>> scanRunnerWithShaOption,
+        AccountDriveComparisonOptions? initialOptions = null,
+        string? initialPathsText = null,
+        Dispatcher? uiDispatcher = null)
+        : this(dialogService, uiDispatcher, initialOptions)
+    {
+        _scanRunnerWithShaOption = scanRunnerWithShaOption ?? throw new ArgumentNullException(nameof(scanRunnerWithShaOption));
+        _comparedPathsText = initialPathsText ?? string.Empty;
+    }
+
     private AccountDriveComparisonViewModel(
         IDialogService dialogService,
         Dispatcher? uiDispatcher,
@@ -118,6 +133,8 @@ public sealed class AccountDriveComparisonViewModel : ViewModelBase
         var opts = options ?? new AccountDriveComparisonOptions();
         _excludeSystemFiles = opts.ExcludeSystemFiles;
         _mediaFilesOnly = opts.MediaFilesOnly;
+        _verifySha256 = opts.VerifySha256;
+        _sessionHasSha256Computed = opts.VerifySha256;
         _maxScanParallelism = Math.Max(1, opts.MaxScanParallelism);
 
         OutcomeFilters =
@@ -134,7 +151,7 @@ public sealed class AccountDriveComparisonViewModel : ViewModelBase
         ];
         _selectedOutcomeFilter = OutcomeFilters[0];
 
-        RescanCommand = new AsyncRelayCommand(StartScanAsync, () => !_isClosed && !IsScanning && _scanRunner is not null);
+        RescanCommand = new AsyncRelayCommand(StartScanAsync, () => !_isClosed && !IsScanning && (_scanRunnerWithShaOption is not null || _scanRunner is not null));
         CancelScanCommand = new RelayCommand(CancelScan, () => IsScanning);
         ExportCsvCommand = new AsyncRelayCommand(() => ExportCsvCoreAsync(issuesOnly: false), () => !IsScanning && _report is not null);
         ExportIssuesCsvCommand = new AsyncRelayCommand(() => ExportCsvCoreAsync(issuesOnly: true), () => !IsScanning && _report is not null && HasIssues);
@@ -224,6 +241,29 @@ public sealed class AccountDriveComparisonViewModel : ViewModelBase
         }
     }
 
+    public bool VerifySha256
+    {
+        get => _verifySha256;
+        set
+        {
+            if (SetProperty(ref _verifySha256, value))
+            {
+                if (value &&
+                    !_sessionHasSha256Computed &&
+                    (_scanRunnerWithShaOption is not null || _scanRunner is not null) &&
+                    !IsScanning &&
+                    !_isClosed)
+                {
+                    _ = StartScanAsync();
+                }
+                else
+                {
+                    ReEvaluateSessionInMemory();
+                }
+            }
+        }
+    }
+
     public AccountComparisonFilterOption SelectedOutcomeFilter
     {
         get => _selectedOutcomeFilter;
@@ -258,7 +298,7 @@ public sealed class AccountDriveComparisonViewModel : ViewModelBase
 
     public async Task InitializeAsync()
     {
-        if (_report is not null || _session is not null || _scanRunner is null || _isClosed)
+        if (_report is not null || _session is not null || (_scanRunnerWithShaOption is null && _scanRunner is null) || _isClosed)
         {
             return;
         }
@@ -268,10 +308,12 @@ public sealed class AccountDriveComparisonViewModel : ViewModelBase
 
     public async Task StartScanAsync()
     {
-        if (_scanRunner is null || _isClosed)
+        if ((_scanRunnerWithShaOption is null && _scanRunner is null) || _isClosed)
         {
             return;
         }
+
+        var computeSha256 = _verifySha256;
 
         CancellationTokenSource cts;
         CoalescingUiProgress<AccountComparisonProgress> progress;
@@ -327,7 +369,11 @@ public sealed class AccountDriveComparisonViewModel : ViewModelBase
 
         try
         {
-            var session = await Task.Run(() => _scanRunner(progress, cts.Token), cts.Token).ConfigureAwait(false);
+            var session = await Task.Run(
+                () => _scanRunnerWithShaOption is not null
+                    ? _scanRunnerWithShaOption(computeSha256, progress, cts.Token)
+                    : _scanRunner!(progress, cts.Token),
+                cts.Token).ConfigureAwait(false);
             progress.CancelPending();
 
             if (_isClosed || cts.IsCancellationRequested)
@@ -343,7 +389,8 @@ public sealed class AccountDriveComparisonViewModel : ViewModelBase
                 }
 
                 _session = session;
-                var evaluated = session.Evaluate(new AccountDriveComparisonOptions(_excludeSystemFiles, _mediaFilesOnly, _maxScanParallelism));
+                _sessionHasSha256Computed = computeSha256;
+                var evaluated = session.Evaluate(new AccountDriveComparisonOptions(_excludeSystemFiles, _mediaFilesOnly, _maxScanParallelism, _verifySha256));
                 ApplyReport(evaluated, autoSelectIssueFilter: true);
             }).ConfigureAwait(false);
         }
@@ -448,7 +495,7 @@ public sealed class AccountDriveComparisonViewModel : ViewModelBase
             return;
         }
 
-        var nextReport = _session.Evaluate(new AccountDriveComparisonOptions(_excludeSystemFiles, _mediaFilesOnly, _maxScanParallelism));
+        var nextReport = _session.Evaluate(new AccountDriveComparisonOptions(_excludeSystemFiles, _mediaFilesOnly, _maxScanParallelism, _verifySha256));
         ApplyReport(nextReport, autoSelectIssueFilter: false);
     }
 

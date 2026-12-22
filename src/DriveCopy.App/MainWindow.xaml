@@ -11,9 +11,22 @@
         MinWidth="860"
         MinHeight="680"
         WindowStartupLocation="CenterScreen">
+    <Window.Resources>
+        <BooleanToVisibilityConverter x:Key="BooleanToVisibilityConverter" />
+    </Window.Resources>
     <DockPanel Background="{DynamicResource AppBackgroundBrush}" SnapsToDevicePixels="True">
         <Menu DockPanel.Dock="Top">
             <MenuItem Header="{x:Static res:UiStrings.MenuView}">
+                <MenuItem Header="{x:Static res:UiStrings.MenuOperationMode}">
+                    <MenuItem Header="{x:Static res:UiStrings.MenuModeLocalFolder}"
+                              IsCheckable="True"
+                              IsChecked="{Binding IsLocalFolderMode, Mode=OneWay}"
+                              Command="{Binding SetLocalFolderModeCommand}" />
+                    <MenuItem Header="{x:Static res:UiStrings.MenuModeGoogleOAuth}"
+                              IsCheckable="True"
+                              IsChecked="{Binding IsOAuthModeEnabled, Mode=OneWay}"
+                              Command="{Binding SetOAuthModeCommand}" />
+                </MenuItem>
                 <MenuItem Header="{x:Static res:UiStrings.MenuTheme}">
                     <MenuItem Header="{x:Static res:UiStrings.MenuThemeSystem}"
                               IsCheckable="True"
@@ -42,11 +55,12 @@
                 <!-- Header -->
                 <StackPanel Margin="0,0,0,14">
                     <TextBlock Text="{x:Static res:UiStrings.AppTitle}" FontSize="20" FontWeight="Bold" />
-                    <TextBlock Text="{x:Static res:UiStrings.AppSubtitle}" Foreground="{DynamicResource MutedTextBrush}" Margin="0,2,0,0" />
+                    <TextBlock Text="{Binding AppSubtitleText, Mode=OneWay}" Foreground="{DynamicResource MutedTextBrush}" Margin="0,2,0,0" />
                 </StackPanel>
 
                 <!-- 1. OAuth Configuration -->
-                <Border Style="{StaticResource CardBorderStyle}">
+                <Border Style="{StaticResource CardBorderStyle}"
+                        Visibility="{Binding IsOAuthModeEnabled, Converter={StaticResource BooleanToVisibilityConverter}}">
                     <Grid>
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="*" />
@@ -65,7 +79,8 @@
             </Border>
 
             <!-- 2. Accounts -->
-            <Border Style="{StaticResource CardBorderStyle}">
+            <Border Style="{StaticResource CardBorderStyle}"
+                    Visibility="{Binding IsOAuthModeEnabled, Converter={StaticResource BooleanToVisibilityConverter}}">
                 <StackPanel>
                     <TextBlock Text="{x:Static res:UiStrings.SectionAccountsTitle}" Style="{StaticResource SectionHeaderStyle}" />
                     <Grid>
@@ -124,7 +139,7 @@
             <!-- 3. Folder Selection -->
             <Border Style="{StaticResource CardBorderStyle}">
                 <StackPanel>
-                    <TextBlock Text="{x:Static res:UiStrings.SectionFoldersTitle}" Style="{StaticResource SectionHeaderStyle}" />
+                    <TextBlock Text="{Binding SectionFoldersHeaderText, Mode=OneWay}" Style="{StaticResource SectionHeaderStyle}" />
                     <Grid>
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="170" />
@@ -140,10 +155,10 @@
                         </Grid.RowDefinitions>
 
                         <!-- Source Folder -->
-                        <TextBlock Grid.Row="0" Grid.Column="0" Text="{x:Static res:UiStrings.LabelSourceFolder}" Style="{StaticResource FieldLabelStyle}" />
+                        <TextBlock Grid.Row="0" Grid.Column="0" Text="{Binding SourceFolderLabelText, Mode=OneWay}" Style="{StaticResource FieldLabelStyle}" />
                         <TextBox Grid.Row="0" Grid.Column="1" Text="{Binding SourceFolderInput, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,8,0" />
                         <Button Grid.Row="0" Grid.Column="2" Content="{x:Static res:UiStrings.ButtonResolveFolder}" Command="{Binding ResolveSourceFolderCommand}" />
-                        <Button Grid.Row="0" Grid.Column="3" Content="{x:Static res:UiStrings.ButtonBrowseFolder}" Command="{Binding BrowseSourceFolderCommand}" Margin="0" />
+                        <Button Grid.Row="0" Grid.Column="3" Content="{Binding BrowseFolderButtonText, Mode=OneWay}" Command="{Binding BrowseSourceFolderCommand}" Margin="0" />
 
                         <StackPanel Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="3" Orientation="Horizontal" Margin="0,4,0,10">
                             <TextBlock Text="{x:Static res:UiStrings.LabelResolvedName}" Style="{StaticResource FieldLabelStyle}" />
@@ -153,10 +168,10 @@
                         </StackPanel>
 
                         <!-- Destination Folder -->
-                        <TextBlock Grid.Row="2" Grid.Column="0" Text="{x:Static res:UiStrings.LabelDestFolder}" Style="{StaticResource FieldLabelStyle}" />
+                        <TextBlock Grid.Row="2" Grid.Column="0" Text="{Binding DestFolderLabelText, Mode=OneWay}" Style="{StaticResource FieldLabelStyle}" />
                         <TextBox Grid.Row="2" Grid.Column="1" Text="{Binding DestFolderInput, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,8,0" />
                         <Button Grid.Row="2" Grid.Column="2" Content="{x:Static res:UiStrings.ButtonResolveFolder}" Command="{Binding ResolveDestFolderCommand}" />
-                        <Button Grid.Row="2" Grid.Column="3" Content="{x:Static res:UiStrings.ButtonBrowseFolder}" Command="{Binding BrowseDestFolderCommand}" Margin="0" />
+                        <Button Grid.Row="2" Grid.Column="3" Content="{Binding BrowseFolderButtonText, Mode=OneWay}" Command="{Binding BrowseDestFolderCommand}" Margin="0" />
 
                         <StackPanel Grid.Row="3" Grid.Column="1" Grid.ColumnSpan="3" Orientation="Horizontal" Margin="0,4,0,0">
                             <TextBlock Text="{x:Static res:UiStrings.LabelResolvedName}" Style="{StaticResource FieldLabelStyle}" />

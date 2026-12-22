@@ -1080,4 +1080,55 @@ Windows 11 向けアプリケーションです。</value>
   <data name="StatusScanCancelled" xml:space="preserve">
     <value>スキャンを中止しました。</value>
   </data>
+  <data name="MenuOperationMode" xml:space="preserve">
+    <value>動作モード(_M)</value>
+  </data>
+  <data name="MenuModeLocalFolder" xml:space="preserve">
+    <value>ローカルフォルダ／マウントドライブ（既定）</value>
+  </data>
+  <data name="MenuModeGoogleOAuth" xml:space="preserve">
+    <value>Google Drive API (OAuth)</value>
+  </data>
+  <data name="AppSubtitleLocalMode" xml:space="preserve">
+    <value>ローカルフォルダ・マウントドライブ対応・一時保存容量厳守・3点SHA-256検証・非破壊新規コピー</value>
+  </data>
+  <data name="SectionLocalFoldersTitle" xml:space="preserve">
+    <value>対象フォルダ選択（ローカルパス／マウントドライブ）</value>
+  </data>
+  <data name="LabelLocalSourceFolder" xml:space="preserve">
+    <value>コピー元フォルダパス:</value>
+  </data>
+  <data name="LabelLocalDestFolder" xml:space="preserve">
+    <value>コピー先親フォルダパス:</value>
+  </data>
+  <data name="ButtonBrowseLocalFolder" xml:space="preserve">
+    <value>参照...</value>
+  </data>
+  <data name="DialogSelectLocalSourceFolderTitle" xml:space="preserve">
+    <value>コピー元フォルダを選択</value>
+  </data>
+  <data name="DialogSelectLocalDestFolderTitle" xml:space="preserve">
+    <value>コピー先親フォルダを選択</value>
+  </data>
+  <data name="LocalSourceAccountLabel" xml:space="preserve">
+    <value>ローカルフォルダ（読み取り専用）</value>
+  </data>
+  <data name="LocalDestAccountLabel" xml:space="preserve">
+    <value>ローカルフォルダ（非破壊新規作成）</value>
+  </data>
+  <data name="ErrorLocalSameSourceAndDest" xml:space="preserve">
+    <value>コピー元とコピー先に同じフォルダを指定することはできません。</value>
+  </data>
+  <data name="ErrorLocalDestInsideSource" xml:space="preserve">
+    <value>コピー先にコピー元フォルダ自身またはその配下を指定することはできません（無限ループ防止）。</value>
+  </data>
+  <data name="ErrorLocalTempInsideSource" xml:space="preserve">
+    <value>一時保存フォルダにコピー元フォルダの配下を指定することはできません。</value>
+  </data>
+  <data name="AccountCompareLabelVerifySha256" xml:space="preserve">
+    <value>SHA-256 内容検証</value>
+  </data>
+  <data name="CliCompareLocalMissingArgs" xml:space="preserve">
+    <value>ローカル比較モードには --source=&lt;フォルダパス&gt; と --dest=&lt;フォルダパス&gt; の指定が必要です。</value>
+  </data>
 </root>

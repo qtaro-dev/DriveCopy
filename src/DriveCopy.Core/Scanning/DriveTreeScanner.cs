@@ -334,6 +334,13 @@ public sealed class DriveTreeScanner
 
         if (metadata.Capabilities is { CanDownload: false })
         {
+            if (metadata.AppProperties is not null &&
+                metadata.AppProperties.TryGetValue(LocalFileSystemDriveClient.SkipReasonAppPropertyKey, out var customSkipReason) &&
+                !string.IsNullOrWhiteSpace(customSkipReason))
+            {
+                return (ItemTransferKind.OnHoldDownloadRestricted, customSkipReason);
+            }
+
             return (ItemTransferKind.OnHoldDownloadRestricted, CoreStrings.HoldReasonCannotDownload);
         }
 

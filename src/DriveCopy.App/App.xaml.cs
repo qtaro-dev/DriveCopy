@@ -67,6 +67,8 @@ public partial class App : Application
 
         var excludeSystemFiles = ResolveExcludeSystemFilesArg(e.Args);
         var mediaFilesOnly = e.Args.Contains("--media-only", StringComparer.OrdinalIgnoreCase);
+        var verifySha256 = !e.Args.Contains("--no-sha256", StringComparer.OrdinalIgnoreCase);
+        var backendModeOverride = ParseBackendModeArg(e.Args);
 
         if (e.Args.Contains("--compare", StringComparer.OrdinalIgnoreCase))
         {
@@ -74,14 +76,16 @@ public partial class App : Application
             var sourceArg = ParseArgValue(e.Args, "--source=");
             var destArg = ParseArgValue(e.Args, "--dest=");
             var csvArg = ParseArgValue(e.Args, "--csv=");
+            var effectiveMode = backendModeOverride ?? settingsService.Load().BackendMode;
 
             _ = ExecuteCliCompareAndShutdownAsync(
                 sourceArg,
                 destArg,
                 csvArg,
-                new AccountDriveComparisonOptions(excludeSystemFiles, mediaFilesOnly),
+                new AccountDriveComparisonOptions(excludeSystemFiles, mediaFilesOnly, VerifySha256: verifySha256),
                 secretStore ?? new DpapiSecretStore(),
-                _crashLogService);
+                _crashLogService,
+                effectiveMode);
             return;
         }
 
@@ -99,7 +103,8 @@ public partial class App : Application
             repository: repository,
             crashLogger: _crashLogService,
             defaultTempFolderPath: defaultTempDir,
-            settingsService: settingsService)
+            settingsService: settingsService,
+            backendModeOverride: backendModeOverride)
         {
             DefaultExcludeSystemFiles = excludeSystemFiles,
             DefaultMediaFilesOnly = mediaFilesOnly
@@ -130,7 +135,8 @@ public partial class App : Application
         string? csvPath,
         AccountDriveComparisonOptions options,
         ISecretStore secretStore,
-        CrashLogService? crashLogger)
+        CrashLogService? crashLogger,
+        TransferBackendMode? backendMode = null)
     {
         var exitCode = 1;
         try
@@ -146,7 +152,9 @@ public partial class App : Application
                 GoogleDriveApiClient.CreateDefaultHttpClient(),
                 Console.Out,
                 Console.Error,
-                crashLogger).ConfigureAwait(true);
+                crashLogger,
+                CancellationToken.None,
+                backendMode).ConfigureAwait(true);
         }
         finally
         {
@@ -166,29 +174,48 @@ public partial class App : Application
         TextWriter? stdout = null,
         TextWriter? stderr = null,
         CrashLogService? crashLogger = null,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        TransferBackendMode? backendMode = null)
     {
+        var useLocal = backendMode == TransferBackendMode.LocalFolder ||
+            (backendMode is null &&
+             !string.IsNullOrWhiteSpace(sourceIdOrUrl) &&
+             !string.IsNullOrWhiteSpace(destIdOrUrl) &&
+             Path.IsPathRooted(sourceIdOrUrl.Trim().Trim('"')) &&
+             Path.IsPathRooted(destIdOrUrl.Trim().Trim('"')));
+
         if (string.IsNullOrWhiteSpace(sourceIdOrUrl) || string.IsNullOrWhiteSpace(destIdOrUrl))
         {
-            SafeWriteLine(stderr, UiStrings.CliCompareMissingArgs);
+            SafeWriteLine(stderr, useLocal ? UiStrings.CliCompareLocalMissingArgs : UiStrings.CliCompareMissingArgs);
             return 1;
         }
 
         try
         {
-            var oauth = new GoogleOAuthService(secretStore, httpClient, endpoints: oauthEndpoints);
-            var clientConfig = await oauth.LoadClientConfigAsync(cancellationToken).ConfigureAwait(false);
-            var hasSrc = await oauth.HasSessionAsync(AccountRole.Source, cancellationToken).ConfigureAwait(false);
-            var hasDst = await oauth.HasSessionAsync(AccountRole.Destination, cancellationToken).ConfigureAwait(false);
+            IGoogleDriveClient sourceClient;
+            IGoogleDriveClient destClient;
 
-            if (!hasSrc || !hasDst)
+            if (useLocal)
             {
-                SafeWriteLine(stderr, UiStrings.CliCompareNotAuthenticated);
-                return 1;
+                sourceClient = new LocalFileSystemDriveClient(cacheReadHashes: true);
+                destClient = new LocalFileSystemDriveClient(cacheReadHashes: false);
             }
+            else
+            {
+                var oauth = new GoogleOAuthService(secretStore, httpClient, endpoints: oauthEndpoints);
+                var clientConfig = await oauth.LoadClientConfigAsync(cancellationToken).ConfigureAwait(false);
+                var hasSrc = await oauth.HasSessionAsync(AccountRole.Source, cancellationToken).ConfigureAwait(false);
+                var hasDst = await oauth.HasSessionAsync(AccountRole.Destination, cancellationToken).ConfigureAwait(false);
 
-            var sourceClient = new GoogleDriveApiClient(AccountRole.Source, oauth, httpClient, driveEndpoints, clientConfig);
-            var destClient = new GoogleDriveApiClient(AccountRole.Destination, oauth, httpClient, driveEndpoints, clientConfig);
+                if (!hasSrc || !hasDst)
+                {
+                    SafeWriteLine(stderr, UiStrings.CliCompareNotAuthenticated);
+                    return 1;
+                }
+
+                sourceClient = new GoogleDriveApiClient(AccountRole.Source, oauth, httpClient, driveEndpoints, clientConfig);
+                destClient = new GoogleDriveApiClient(AccountRole.Destination, oauth, httpClient, driveEndpoints, clientConfig);
+            }
 
             var report = await AccountDriveComparisonService.CompareAsync(
                 sourceClient,
@@ -400,6 +427,27 @@ public partial class App : Application
         }
 
         e.SetObserved();
+    }
+
+    internal static TransferBackendMode? ParseBackendModeArg(string[] args)
+    {
+        var raw = ParseArgValue(args, "--mode=");
+        if (string.IsNullOrWhiteSpace(raw))
+        {
+            return null;
+        }
+
+        if (string.Equals(raw, "local", StringComparison.OrdinalIgnoreCase))
+        {
+            return TransferBackendMode.LocalFolder;
+        }
+
+        if (string.Equals(raw, "oauth", StringComparison.OrdinalIgnoreCase))
+        {
+            return TransferBackendMode.GoogleDriveOAuth;
+        }
+
+        return null;
     }
 
     private static string? ParseArgValue(string[] args, string prefix)
