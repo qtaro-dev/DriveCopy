@@ -148,4 +148,14 @@ public static class CoreStrings
     public static string AccountCompareReasonSystemNoiseDest => GetString(nameof(AccountCompareReasonSystemNoiseDest));
     public static string AccountCompareReasonExtensionFilterSource => GetString(nameof(AccountCompareReasonExtensionFilterSource));
     public static string AccountCompareReasonExtensionFilterDest => GetString(nameof(AccountCompareReasonExtensionFilterDest));
+
+    public static string LocalSkipReasonAccessDenied => GetString(nameof(LocalSkipReasonAccessDenied));
+    public static string LocalSkipReasonNotFound => GetString(nameof(LocalSkipReasonNotFound));
+    public static string LocalSkipReasonLocked => GetString(nameof(LocalSkipReasonLocked));
+    public static string LocalSkipReasonCloudUnavailable => GetString(nameof(LocalSkipReasonCloudUnavailable));
+    public static string LocalSkipReasonUnreadableIo => GetString(nameof(LocalSkipReasonUnreadableIo));
+    public static string LocalInvalidFolderPath => GetString(nameof(LocalInvalidFolderPath));
+    public static string LocalInvalidChildName => GetString(nameof(LocalInvalidChildName));
+    public static string LocalUploadSessionInvalid => GetString(nameof(LocalUploadSessionInvalid));
+    public static string AccountComparePhaseHashing => GetString(nameof(AccountComparePhaseHashing));
 }

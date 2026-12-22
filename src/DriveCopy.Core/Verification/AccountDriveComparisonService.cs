@@ -1,3 +1,4 @@
+using System.Security.Cryptography;
 using DriveCopy.Core.Drive;
 using DriveCopy.Core.Resources;
 using DriveCopy.Core.Scanning;
@@ -22,7 +23,8 @@ public enum AccountComparisonOutcome
 public sealed record AccountDriveComparisonOptions(
     bool ExcludeSystemFiles = true,
     bool MediaFilesOnly = false,
-    int MaxScanParallelism = DriveTreeScanner.DefaultScanParallelism);
+    int MaxScanParallelism = DriveTreeScanner.DefaultScanParallelism,
+    bool VerifySha256 = true);
 
 public sealed record AccountComparisonProgress(
     string Phase,
@@ -950,6 +952,8 @@ public static class AccountDriveComparisonService
         return !string.IsNullOrEmpty(ext) && s_mediaExtensions.Contains(ext);
     }
 
+    private const string EmptyFileSha256Hex = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855";
+
     public static async Task<AccountDriveComparisonSession> ScanTreesAsync(
         IGoogleDriveClient sourceClient,
         string sourceFolderIdOrUrl,
@@ -957,7 +961,8 @@ public static class AccountDriveComparisonService
         string destFolderIdOrUrl,
         int maxScanParallelism = DriveTreeScanner.DefaultScanParallelism,
         IProgress<AccountComparisonProgress>? progress = null,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        bool verifySha256 = true)
     {
         ArgumentNullException.ThrowIfNull(sourceClient);
         ArgumentNullException.ThrowIfNull(destClient);
@@ -1031,6 +1036,22 @@ public static class AccountDriveComparisonService
         var normalizedSource = NormalizeRelativePaths(srcSummary.SourceRoot.Name, srcSummary.Items);
         var normalizedDest = NormalizeRelativePaths(dstSummary.SourceRoot.Name, dstSummary.Items);
 
+        if (verifySha256)
+        {
+            await PopulateMissingSha256ForCandidatePairsAsync(
+                sourceClient,
+                normalizedSource,
+                destClient,
+                normalizedDest,
+                maxScanParallelism,
+                progress,
+                srcSummary.TotalFolderCount,
+                srcSummary.Items.Count,
+                dstSummary.TotalFolderCount,
+                dstSummary.Items.Count,
+                cancellationToken).ConfigureAwait(false);
+        }
+
         return new AccountDriveComparisonSession(
             sourceRoot,
             effectiveDestRoot,
@@ -1057,7 +1078,8 @@ public static class AccountDriveComparisonService
             destFolderIdOrUrl,
             opts.MaxScanParallelism,
             progress,
-            cancellationToken).ConfigureAwait(false);
+            cancellationToken,
+            opts.VerifySha256).ConfigureAwait(false);
 
         return session.Evaluate(opts);
     }
@@ -1114,10 +1136,13 @@ public static class AccountDriveComparisonService
 
         if (matchedChild is not null)
         {
+            var alignedFullPath = destClient is ILocalPathDriveClient
+                ? matchedChild.Id
+                : $"{destSelected.FullPath} / {matchedChild.Name}";
             var aligned = new ResolvedFolderInfo(
                 matchedChild.Id,
                 matchedChild.Name,
-                $"{destSelected.FullPath} / {matchedChild.Name}",
+                alignedFullPath,
                 matchedChild);
             return (aligned, true);
         }
@@ -1125,7 +1150,147 @@ public static class AccountDriveComparisonService
         return (destSelected, false);
     }
 
-    private static IReadOnlyList<ScannedItem> NormalizeRelativePaths(string rootName, IReadOnlyList<ScannedItem> items)
+    private static async Task PopulateMissingSha256ForCandidatePairsAsync(
+        IGoogleDriveClient sourceClient,
+        List<ScannedItem> normalizedSource,
+        IGoogleDriveClient destClient,
+        List<ScannedItem> normalizedDest,
+        int maxScanParallelism,
+        IProgress<AccountComparisonProgress>? progress,
+        int srcFoldersScanned,
+        int srcItemsCount,
+        int dstFoldersScanned,
+        int dstItemsCount,
+        CancellationToken cancellationToken)
+    {
+        var destByPath = new Dictionary<string, List<int>>(StringComparer.Ordinal);
+        for (var j = 0; j < normalizedDest.Count; j++)
+        {
+            var d = normalizedDest[j];
+            if (d.Kind != ItemTransferKind.BinaryFile || !d.Metadata.Size.HasValue || d.Metadata.Size.Value < 0)
+            {
+                continue;
+            }
+
+            if (!destByPath.TryGetValue(d.RelativePath, out var list))
+            {
+                list = [];
+                destByPath[d.RelativePath] = list;
+            }
+            list.Add(j);
+        }
+
+        var targets = new HashSet<(bool IsSource, int Index)>();
+        for (var i = 0; i < normalizedSource.Count; i++)
+        {
+            var src = normalizedSource[i];
+            if (src.Kind != ItemTransferKind.BinaryFile || !src.Metadata.Size.HasValue || src.Metadata.Size.Value < 0)
+            {
+                continue;
+            }
+
+            if (!destByPath.TryGetValue(src.RelativePath, out var destCandidates))
+            {
+                continue;
+            }
+
+            foreach (var j in destCandidates)
+            {
+                var dst = normalizedDest[j];
+                if (dst.Metadata.Size != src.Metadata.Size)
+                {
+                    continue;
+                }
+
+                var srcHasAny = !string.IsNullOrWhiteSpace(src.Metadata.Sha256Checksum) || !string.IsNullOrWhiteSpace(src.Metadata.Md5Checksum);
+                var dstHasAny = !string.IsNullOrWhiteSpace(dst.Metadata.Sha256Checksum) || !string.IsNullOrWhiteSpace(dst.Metadata.Md5Checksum);
+                if (srcHasAny && dstHasAny)
+                {
+                    continue;
+                }
+
+                if (string.IsNullOrWhiteSpace(src.Metadata.Sha256Checksum))
+                {
+                    targets.Add((true, i));
+                }
+
+                if (string.IsNullOrWhiteSpace(dst.Metadata.Sha256Checksum))
+                {
+                    targets.Add((false, j));
+                }
+            }
+        }
+
+        if (targets.Count == 0)
+        {
+            return;
+        }
+
+        progress?.Report(new AccountComparisonProgress(
+            CoreStrings.AccountComparePhaseHashing,
+            srcFoldersScanned,
+            srcItemsCount,
+            dstFoldersScanned,
+            dstItemsCount,
+            string.Empty));
+
+        using var gate = new SemaphoreSlim(Math.Max(1, maxScanParallelism));
+        var tasks = targets.Select(async target =>
+        {
+            var list = target.IsSource ? normalizedSource : normalizedDest;
+            var client = target.IsSource ? sourceClient : destClient;
+            var item = list[target.Index];
+            var size = item.Metadata.Size ?? 0;
+
+            if (size == 0)
+            {
+                list[target.Index] = item with
+                {
+                    Metadata = item.Metadata with { Sha256Checksum = EmptyFileSha256Hex }
+                };
+                return;
+            }
+
+            await gate.WaitAsync(cancellationToken).ConfigureAwait(false);
+            try
+            {
+                progress?.Report(new AccountComparisonProgress(
+                    CoreStrings.AccountComparePhaseHashing,
+                    srcFoldersScanned,
+                    srcItemsCount,
+                    dstFoldersScanned,
+                    dstItemsCount,
+                    item.RelativePath));
+
+                using var hasher = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+                await using var sink = new IncrementalHashSinkStream(hasher);
+                await client.DownloadToStreamAsync(item.Metadata.Id, sink, cancellationToken: cancellationToken).ConfigureAwait(false);
+                var shaHex = Convert.ToHexStringLower(hasher.GetHashAndReset());
+
+                list[target.Index] = item with
+                {
+                    Metadata = item.Metadata with { Sha256Checksum = shaHex }
+                };
+            }
+            catch (Exception ex) when (ex is LocalFileSkipException or UnauthorizedAccessException or IOException)
+            {
+                var skipEx = LocalFileSystemErrorClassifier.CreateSkipException(ex, item.Metadata.Id);
+                list[target.Index] = item with
+                {
+                    Kind = ItemTransferKind.ScanFailed,
+                    HoldReason = skipEx.Message
+                };
+            }
+            finally
+            {
+                gate.Release();
+            }
+        });
+
+        await Task.WhenAll(tasks).ConfigureAwait(false);
+    }
+
+    private static List<ScannedItem> NormalizeRelativePaths(string rootName, IReadOnlyList<ScannedItem> items)
     {
         var prefix = $"{rootName}/";
         var result = new List<ScannedItem>(items.Count);
@@ -1154,5 +1319,38 @@ public static class AccountDriveComparisonService
         }
 
         return result;
+    }
+
+    private sealed class IncrementalHashSinkStream(IncrementalHash hasher) : Stream
+    {
+        public override bool CanRead => false;
+        public override bool CanSeek => false;
+        public override bool CanWrite => true;
+        public override long Length => 0;
+        public override long Position { get => 0; set => throw new NotSupportedException(); }
+
+        public override void Flush() { }
+        public override Task FlushAsync(CancellationToken cancellationToken) => Task.CompletedTask;
+        public override int Read(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+        public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
+        public override void SetLength(long value) => throw new NotSupportedException();
+
+        public override void Write(byte[] buffer, int offset, int count) =>
+            hasher.AppendData(buffer, offset, count);
+
+        public override void Write(ReadOnlySpan<byte> buffer) =>
+            hasher.AppendData(buffer);
+
+        public override Task WriteAsync(byte[] buffer, int offset, int count, CancellationToken cancellationToken)
+        {
+            hasher.AppendData(buffer, offset, count);
+            return Task.CompletedTask;
+        }
+
+        public override ValueTask WriteAsync(ReadOnlyMemory<byte> buffer, CancellationToken cancellationToken = default)
+        {
+            hasher.AppendData(buffer.Span);
+            return ValueTask.CompletedTask;
+        }
     }
 }

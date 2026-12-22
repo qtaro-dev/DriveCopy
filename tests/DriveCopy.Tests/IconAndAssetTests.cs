@@ -120,10 +120,10 @@ public sealed class IconAndAssetTests
     }
 
     [Fact]
-    public void AppInfoProvider_ReportsVersion1_1_7_Dynamically()
+    public void AppInfoProvider_ReportsVersion1_20_Dynamically()
     {
         var info = new AppInfoProvider(typeof(MainViewModel).Assembly).GetAppInfo();
-        Assert.Equal("1.1.7", info.Version);
+        Assert.Equal("1.20", info.Version);
         Assert.Equal("qtaro-dev", info.Developer);
         Assert.Equal("qtaro-dev", info.Copyright);
     }

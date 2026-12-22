@@ -27,6 +27,20 @@ public sealed class DriveFolderResolver
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(client);
+
+        if (client is ILocalPathDriveClient localClient)
+        {
+            var normalizedPath = localClient.NormalizeFolderPath(folderIdOrUrl);
+            var localMeta = await GetCachedMetadataAsync(client, normalizedPath, bypassCache: true, cancellationToken).ConfigureAwait(false);
+            if (!localMeta.IsFolder)
+            {
+                throw new InvalidOperationException(
+                    CoreStrings.Format(CoreStrings.FolderNotAFolder, localMeta.Name, localMeta.Id));
+            }
+
+            return new ResolvedFolderInfo(localMeta.Id, localMeta.Name, localMeta.Id, localMeta);
+        }
+
         var folderId = DriveFolderInputParser.ExtractFolderId(folderIdOrUrl);
 
         var targetMeta = await GetCachedMetadataAsync(client, folderId, bypassCache: true, cancellationToken).ConfigureAwait(false);

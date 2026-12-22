@@ -21,6 +21,7 @@ public interface IDialogService
     void ShowUserManualDialog(UserManualViewModel viewModel);
     void ShowAboutDialog(AboutViewModel viewModel);
     string? SelectLocalFolder(string? initialPath);
+    string? SelectLocalFolder(string? initialPath, string? title) => SelectLocalFolder(initialPath);
     string? SelectOpenFile(string filter);
     string? SelectSaveFile(string filter, string defaultFileName);
 }

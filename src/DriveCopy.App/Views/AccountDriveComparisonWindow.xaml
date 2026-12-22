@@ -104,6 +104,12 @@
                       IsEnabled="{Binding IsNotScanning}"
                       Foreground="{DynamicResource PrimaryTextBrush}"
                       VerticalAlignment="Center"
+                      Margin="0,0,16,4" />
+            <CheckBox Content="{x:Static res:UiStrings.AccountCompareLabelVerifySha256}"
+                      IsChecked="{Binding VerifySha256, Mode=TwoWay}"
+                      IsEnabled="{Binding IsNotScanning}"
+                      Foreground="{DynamicResource PrimaryTextBrush}"
+                      VerticalAlignment="Center"
                       Margin="0,0,18,4" />
             <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,16,4">
                 <TextBlock Text="{x:Static res:UiStrings.AccountCompareLabelSearch}" Style="{StaticResource FieldLabelStyle}" />

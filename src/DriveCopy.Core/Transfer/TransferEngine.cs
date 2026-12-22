@@ -318,6 +318,7 @@ public sealed class TransferEngine
             {
                 rec.State = TransferItemState.Pending;
                 rec.ErrorMessage = null;
+                rec.HoldReason = null;
             }
         }
 
@@ -356,6 +357,7 @@ public sealed class TransferEngine
             {
                 rec.State = TransferItemState.Pending;
                 rec.ErrorMessage = null;
+                rec.HoldReason = null;
             }
         }
 
@@ -737,6 +739,25 @@ public sealed class TransferEngine
         catch (OperationCanceledException)
         {
             throw;
+        }
+        catch (LocalFileSkipException skipEx)
+        {
+            folderRec.State = TransferItemState.Failed;
+            folderRec.ErrorMessage = skipEx.Message;
+            folderRec.HoldReason = skipEx.Message;
+            folderRec.RetryCount++;
+            folderRec.UpdatedAtUtc = DateTimeOffset.UtcNow;
+            await PersistItemAndLogAsync(
+                options.JobId,
+                folderRec,
+                CoreStrings.LogStatusSkipped,
+                CoreStrings.LogStatusSkipped,
+                CoreStrings.LogStatusSkipped,
+                new ItemLogTimings(TotalDurationMs: (DateTimeOffset.UtcNow - folderStarted).TotalMilliseconds),
+                options,
+                concurrency,
+                CancellationToken.None).ConfigureAwait(false);
+            tracker.CompleteItem(folderRec);
         }
         catch (Exception ex)
         {
@@ -1292,6 +1313,27 @@ public sealed class TransferEngine
             ticket?.Dispose();
             throw;
         }
+        catch (LocalFileSkipException skipEx)
+        {
+            ticket?.Dispose();
+            fileRec.State = TransferItemState.Failed;
+            fileRec.ErrorMessage = skipEx.Message;
+            fileRec.HoldReason = skipEx.Message;
+            fileRec.RetryCount++;
+            fileRec.UpdatedAtUtc = DateTimeOffset.UtcNow;
+            await PersistItemAndLogAsync(
+                options.JobId,
+                fileRec,
+                CoreStrings.LogStatusSkipped,
+                CoreStrings.LogStatusSkipped,
+                CoreStrings.LogStatusSkipped,
+                new ItemLogTimings(TotalDurationMs: (DateTimeOffset.UtcNow - itemStarted).TotalMilliseconds),
+                options,
+                concurrency,
+                CancellationToken.None).ConfigureAwait(false);
+            tracker.CompleteItem(fileRec);
+            return null;
+        }
         catch (Exception ex)
         {
             ticket?.Dispose();
@@ -1459,6 +1501,44 @@ public sealed class TransferEngine
         {
             ticket.Dispose();
             throw;
+        }
+        catch (LocalFileSkipException skipEx)
+        {
+            var now = DateTimeOffset.UtcNow;
+            double? ulMs = ulStart.HasValue ? Math.Max(0, ((ulEnd ?? now) - ulStart.Value).TotalMilliseconds) : null;
+            var totMs = Math.Max(0, (now - prepared.ItemStartedUtc).TotalMilliseconds);
+
+            fileRec.State = TransferItemState.Failed;
+            fileRec.ErrorMessage = skipEx.Message;
+            fileRec.HoldReason = skipEx.Message;
+            fileRec.RetryCount++;
+            fileRec.UpdatedAtUtc = now;
+
+            await PersistItemAndLogAsync(
+                options.JobId,
+                fileRec,
+                prepared.DownloadStatusLabel,
+                CoreStrings.LogStatusSkipped,
+                CoreStrings.LogStatusSkipped,
+                new ItemLogTimings(
+                    DownloadStartedUtc: prepared.DownloadStartedUtc,
+                    DownloadEndedUtc: prepared.DownloadEndedUtc,
+                    DownloadDurationMs: prepared.DownloadDurationMs,
+                    AvgDownloadBps: prepared.AvgDownloadBps,
+                    UploadStartedUtc: ulStart,
+                    UploadEndedUtc: ulEnd ?? (ulStart.HasValue ? now : null),
+                    UploadDurationMs: ulMs,
+                    TotalDurationMs: totMs,
+                    WaitDurationMs: prepared.DownloadWaitMs + ulWaitMs,
+                    DownloadWaitMs: prepared.DownloadWaitMs,
+                    UploadWaitMs: ulWaitMs),
+                options,
+                concurrency,
+                CancellationToken.None).ConfigureAwait(false);
+
+            ticket.Dispose();
+            tracker.CompleteItem(fileRec);
+            return null;
         }
         catch (Exception ex)
         {
@@ -1681,6 +1761,48 @@ public sealed class TransferEngine
         {
             ticket?.Dispose();
             throw;
+        }
+        catch (LocalFileSkipException skipEx)
+        {
+            var now = DateTimeOffset.UtcNow;
+            double? verMs = verStart.HasValue ? Math.Max(0, ((verEnd ?? now) - verStart.Value).TotalMilliseconds) : null;
+            var totMs = Math.Max(0, (now - prepared.ItemStartedUtc).TotalMilliseconds);
+            var totalWaitMs = prepared.DownloadWaitMs + uploaded.UploadWaitMs + verWaitMs;
+
+            fileRec.State = TransferItemState.Failed;
+            fileRec.ErrorMessage = skipEx.Message;
+            fileRec.HoldReason = skipEx.Message;
+            fileRec.RetryCount++;
+            fileRec.UpdatedAtUtc = now;
+
+            await PersistItemAndLogAsync(
+                options.JobId,
+                fileRec,
+                prepared.DownloadStatusLabel,
+                uploaded.UploadStatusLabel,
+                CoreStrings.LogStatusSkipped,
+                new ItemLogTimings(
+                    DownloadStartedUtc: prepared.DownloadStartedUtc,
+                    DownloadEndedUtc: prepared.DownloadEndedUtc,
+                    DownloadDurationMs: prepared.DownloadDurationMs,
+                    AvgDownloadBps: prepared.AvgDownloadBps,
+                    UploadStartedUtc: uploaded.UploadStartedUtc,
+                    UploadEndedUtc: uploaded.UploadEndedUtc,
+                    UploadDurationMs: uploaded.UploadDurationMs,
+                    AvgUploadBps: uploaded.AvgUploadBps,
+                    VerifyStartedUtc: verStart,
+                    VerifyEndedUtc: verEnd ?? (verStart.HasValue ? now : null),
+                    VerifyDurationMs: verMs,
+                    TotalDurationMs: totMs,
+                    WaitDurationMs: totalWaitMs,
+                    DownloadWaitMs: prepared.DownloadWaitMs,
+                    UploadWaitMs: uploaded.UploadWaitMs,
+                    VerifyWaitMs: verWaitMs),
+                options,
+                concurrency,
+                CancellationToken.None).ConfigureAwait(false);
+
+            tracker.CompleteItem(fileRec);
         }
         catch (Exception ex)
         {
@@ -2274,6 +2396,11 @@ public sealed class TransferEngine
 
     private static string BuildShortSourceToken(string sourceId)
     {
+        if (sourceId.Contains('\\') || sourceId.Contains('/'))
+        {
+            return Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(sourceId)))[..6];
+        }
+
         var clean = new string(sourceId.Where(char.IsAsciiLetterOrDigit).Take(6).ToArray());
         return clean.Length >= 4
             ? clean

@@ -2,6 +2,12 @@ using DriveCopy.Core.Transfer;
 
 namespace DriveCopy.App.Services;
 
+public enum TransferBackendMode
+{
+    LocalFolder = 0,
+    GoogleDriveOAuth = 1
+}
+
 public sealed record AppUiSettings(
     AppThemeMode ThemeMode = AppThemeMode.System,
     int DownloadParallelism = TransferOptions.DefaultStageParallelism,
@@ -17,7 +23,10 @@ public sealed record AppUiSettings(
     string? LastDestAccountEmail = null,
     DateTimeOffset? LastFolderUpdatedAtUtc = null,
     string? LastTempFolderPath = null,
-    DateTimeOffset? LastTempFolderUpdatedAtUtc = null);
+    DateTimeOffset? LastTempFolderUpdatedAtUtc = null,
+    TransferBackendMode BackendMode = TransferBackendMode.LocalFolder,
+    string? LastLocalSourceFolderPath = null,
+    string? LastLocalDestFolderPath = null);
 
 public interface IAppSettingsService
 {
