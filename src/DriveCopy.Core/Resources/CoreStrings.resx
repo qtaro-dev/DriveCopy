@@ -434,7 +434,7 @@
     <value>SHA-256 ハッシュ照合中...</value>
   </data>
   <data name="DesktopDriveDisplayNameFormat" xml:space="preserve">
-    <value>{0} ({1}) — {2}</value>
+    <value>{0} ({1})</value>
   </data>
   <data name="DesktopDriveDefaultLabel" xml:space="preserve">
     <value>Google ドライブ</value>

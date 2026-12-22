@@ -393,4 +393,9 @@ public static class UiStrings
     public static string DesktopAddAccountGuideNotInstalled => GetString(nameof(DesktopAddAccountGuideNotInstalled));
     public static string DialogSelectCustomMountSourceTitle => GetString(nameof(DialogSelectCustomMountSourceTitle));
     public static string DialogSelectCustomMountDestTitle => GetString(nameof(DialogSelectCustomMountDestTitle));
+    public static string AccountNotSelected => GetString(nameof(AccountNotSelected));
+    public static string ButtonLaunchGoogleDrive => GetString(nameof(ButtonLaunchGoogleDrive));
+    public static string ButtonSwapDriveAccounts => GetString(nameof(ButtonSwapDriveAccounts));
+    public static string DesktopWarningSameMount => GetString(nameof(DesktopWarningSameMount));
+    public static string DesktopErrorNotInstalled => GetString(nameof(DesktopErrorNotInstalled));
 }
