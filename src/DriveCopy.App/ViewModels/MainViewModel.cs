@@ -89,6 +89,7 @@ public sealed class MainViewModel : ViewModelBase
     private readonly IGoogleDriveDesktopDetector _desktopDetector;
     private readonly CrashLogService? _crashLogger;
     private readonly Dispatcher? _uiDispatcher;
+    private readonly bool _allowAutoDiscoverClientJson;
 
     private OAuthClientConfig? _clientConfig;
     private DriveAboutInfo? _sourceAbout;
@@ -205,7 +206,8 @@ public sealed class MainViewModel : ViewModelBase
             defaultTempFolderPath,
             settingsService ?? new AppSettingsService(),
             backendModeOverride,
-            desktopDetector ?? new GoogleDriveDesktopDetector())
+            desktopDetector ?? new GoogleDriveDesktopDetector(),
+            allowAutoDiscoverClientJson: secretStore is null)
     {
     }
 
@@ -221,7 +223,8 @@ public sealed class MainViewModel : ViewModelBase
         string? defaultTempFolderPath,
         IAppSettingsService? settingsService,
         TransferBackendMode? backendModeOverride,
-        IGoogleDriveDesktopDetector desktopDetector)
+        IGoogleDriveDesktopDetector desktopDetector,
+        bool allowAutoDiscoverClientJson)
         : this(
             secretStore,
             new GoogleOAuthService(secretStore),
@@ -240,7 +243,8 @@ public sealed class MainViewModel : ViewModelBase
                 settingsService ?? new AppSettingsService(),
                 desktopDetector,
                 backendModeOverride),
-            desktopDetector: desktopDetector)
+            desktopDetector: desktopDetector,
+            allowAutoDiscoverClientJson: allowAutoDiscoverClientJson)
     {
     }
 
@@ -259,7 +263,8 @@ public sealed class MainViewModel : ViewModelBase
         string? defaultTempFolderPath = null,
         IAppSettingsService? settingsService = null,
         TransferBackendMode backendMode = TransferBackendMode.GoogleDriveOAuth,
-        IGoogleDriveDesktopDetector? desktopDetector = null)
+        IGoogleDriveDesktopDetector? desktopDetector = null,
+        bool allowAutoDiscoverClientJson = false)
     {
         _secretStore = secretStore ?? throw new ArgumentNullException(nameof(secretStore));
         _oauthService = oauthService ?? throw new ArgumentNullException(nameof(oauthService));
@@ -275,6 +280,7 @@ public sealed class MainViewModel : ViewModelBase
         _appInfoProvider = appInfoProvider ?? new AppInfoProvider();
         _crashLogger = crashLogger;
         _uiDispatcher = UiDispatcherHelper.ResolveUiDispatcher(uiDispatcher);
+        _allowAutoDiscoverClientJson = allowAutoDiscoverClientJson;
         _themeService.ThemeChanged += (_, _) =>
             UiDispatcherHelper.InvokeOnUi(_uiDispatcher, RaiseThemeProperties, _crashLogger, "MainViewModel.ThemeChanged");
 
@@ -368,7 +374,10 @@ public sealed class MainViewModel : ViewModelBase
         _suppressSettingsSave = true;
         try
         {
-            RefreshMountedDrives(preserveCurrentSelectionOnly: false);
+            if (IsLocalFolderMode)
+            {
+                RefreshMountedDrives(preserveCurrentSelectionOnly: false);
+            }
         }
         finally
         {
@@ -383,7 +392,7 @@ public sealed class MainViewModel : ViewModelBase
         IGoogleDriveDesktopDetector desktopDetector,
         TransferBackendMode? backendModeOverride)
     {
-        return backendModeOverride ?? TransferBackendMode.LocalFolder;
+        return backendModeOverride ?? TransferBackendMode.GoogleDriveOAuth;
     }
 
     public IReadOnlyList<EnumOption<OversizeFilePolicy>> OversizePolicyOptions { get; }
@@ -1128,6 +1137,11 @@ public sealed class MainViewModel : ViewModelBase
     private async Task RefreshOAuthStateAsync()
     {
         _clientConfig = await _oauthService.LoadClientConfigAsync().ConfigureAwait(true);
+        if (_clientConfig is null && _allowAutoDiscoverClientJson)
+        {
+            await TryAutoImportDefaultClientJsonAsync().ConfigureAwait(true);
+        }
+
         OnPropertyChanged(nameof(OAuthConfigStatusText));
 
         if (_sourceAbout is null && await _oauthService.HasSessionAsync(AccountRole.Source).ConfigureAwait(true))
@@ -1139,6 +1153,68 @@ public sealed class MainViewModel : ViewModelBase
         {
             await TryRefreshAboutAsync(AccountRole.Destination).ConfigureAwait(true);
         }
+    }
+
+    private Task<bool> TryAutoImportDefaultClientJsonAsync()
+    {
+        if (!_allowAutoDiscoverClientJson)
+        {
+            return Task.FromResult(false);
+        }
+
+        var localAppData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+        return TryAutoImportClientJsonFromDirectoriesAsync(
+        [
+            AppContext.BaseDirectory,
+            Path.Combine(localAppData, "DriveCopy")
+        ]);
+    }
+
+    internal async Task<bool> TryAutoImportClientJsonFromDirectoriesAsync(IEnumerable<string> directories)
+    {
+        foreach (var dir in directories)
+        {
+            if (string.IsNullOrWhiteSpace(dir))
+            {
+                continue;
+            }
+
+            string[] files;
+            try
+            {
+                if (!Directory.Exists(dir))
+                {
+                    continue;
+                }
+
+                files = Directory.GetFiles(dir, "client_secret*.json", SearchOption.TopDirectoryOnly)
+                    .OrderBy(f => f, StringComparer.OrdinalIgnoreCase)
+                    .ToArray();
+            }
+            catch
+            {
+                continue;
+            }
+
+            foreach (var file in files)
+            {
+                try
+                {
+                    var json = await File.ReadAllTextAsync(file).ConfigureAwait(true);
+                    var parsed = OAuthClientConfigValidator.ParseFromGoogleDesktopJson(json);
+                    await _oauthService.SaveClientConfigAsync(parsed).ConfigureAwait(true);
+                    _clientConfig = parsed;
+                    OnPropertyChanged(nameof(OAuthConfigStatusText));
+                    return true;
+                }
+                catch
+                {
+                    // Skip invalid or inaccessible JSON candidates
+                }
+            }
+        }
+
+        return false;
     }
 
     private async Task ConfigureOAuthAsync()
@@ -1163,6 +1239,15 @@ public sealed class MainViewModel : ViewModelBase
 
     private async Task AuthenticateAccountAsync(AccountRole role, bool isReauth)
     {
+        if (_clientConfig is null)
+        {
+            _clientConfig = await _oauthService.LoadClientConfigAsync().ConfigureAwait(true);
+            if (_clientConfig is null && _allowAutoDiscoverClientJson)
+            {
+                await TryAutoImportDefaultClientJsonAsync().ConfigureAwait(true);
+            }
+        }
+
         if (_clientConfig is null)
         {
             await ConfigureOAuthAsync().ConfigureAwait(true);

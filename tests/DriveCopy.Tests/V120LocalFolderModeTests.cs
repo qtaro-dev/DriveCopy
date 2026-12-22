@@ -473,6 +473,7 @@ public sealed class V120LocalFolderModeTests : IDisposable
             repository: repo,
             defaultTempFolderPath: Path.Combine(_tempDir, "DesktopTemp"),
             settingsService: new InMemoryAppSettingsService(),
+            backendModeOverride: TransferBackendMode.LocalFolder,
             desktopDetector: detector);
 
         var dialogField = typeof(MainViewModel).GetField("_dialogService", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!;
@@ -549,6 +550,7 @@ public sealed class V120LocalFolderModeTests : IDisposable
             repository: repo,
             defaultTempFolderPath: Path.Combine(_tempDir, "ABTemp"),
             settingsService: settings,
+            backendModeOverride: TransferBackendMode.LocalFolder,
             desktopDetector: detector);
 
         var dialogField = typeof(MainViewModel).GetField("_dialogService", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!;
@@ -628,7 +630,7 @@ public sealed class V120LocalFolderModeTests : IDisposable
         Assert.Equal(mountH, vm.SelectedSourceMount?.MyDriveRootPath);
         Assert.Equal(mountG, vm.SelectedDestMount?.MyDriveRootPath);
 
-        // Step 4: Restarting with same settings restores Source = H: and Dest = G:
+        // Step 4: Restarting with same settings restores Source = H: and Dest = G: in LocalFolder CLI mode
         var vmRestarted = new MainViewModel(
             themeService: null,
             appInfoProvider: new AppInfoProvider(typeof(MainViewModel).Assembly),
@@ -636,11 +638,12 @@ public sealed class V120LocalFolderModeTests : IDisposable
             repository: repo,
             defaultTempFolderPath: Path.Combine(_tempDir, "ABTemp"),
             settingsService: settings,
+            backendModeOverride: TransferBackendMode.LocalFolder,
             desktopDetector: detector);
         Assert.Equal(mountH, vmRestarted.SelectedSourceMount?.MyDriveRootPath);
         Assert.Equal(mountG, vmRestarted.SelectedDestMount?.MyDriveRootPath);
 
-        // Step 5: Not installed + 0 mounts -> stays in LocalFolder mode, shows error ONLY when clicking Google ドライブ起動
+        // Step 5: In --mode=local when not installed + 0 mounts, stays in LocalFolder mode with Unselected
         var noDesktopDetector = new FakeDesktopDetector { IsInstalled = false, Mounts = [] };
         var vmNotInstalled = new MainViewModel(
             themeService: null,
@@ -649,6 +652,7 @@ public sealed class V120LocalFolderModeTests : IDisposable
             repository: repo,
             defaultTempFolderPath: Path.Combine(_tempDir, "NoDesktopTemp"),
             settingsService: new InMemoryAppSettingsService(),
+            backendModeOverride: TransferBackendMode.LocalFolder,
             desktopDetector: noDesktopDetector);
 
         Assert.True(vmNotInstalled.IsLocalFolderMode);
@@ -656,28 +660,70 @@ public sealed class V120LocalFolderModeTests : IDisposable
         Assert.True(vmNotInstalled.SelectedSourceMount?.IsUnselected);
         Assert.True(vmNotInstalled.SelectedDestMount?.IsUnselected);
 
-        // Explicit CLI override (--mode=oauth) still opts in for internal/CLI compatibility
-        var vmOAuthOverride = new MainViewModel(
+        // Default startup (without backendModeOverride) ALWAYS starts in in-app Login mode even if old settings had LocalFolder
+        var vmDefaultMode = new MainViewModel(
             themeService: null,
             appInfoProvider: new AppInfoProvider(typeof(MainViewModel).Assembly),
             secretStore: store,
             repository: repo,
-            defaultTempFolderPath: Path.Combine(_tempDir, "OAuthTemp"),
-            settingsService: new InMemoryAppSettingsService(),
-            backendModeOverride: TransferBackendMode.GoogleDriveOAuth,
-            desktopDetector: noDesktopDetector);
+            defaultTempFolderPath: Path.Combine(_tempDir, "DefaultModeTemp"),
+            settingsService: new InMemoryAppSettingsService(new AppUiSettings(BackendMode: TransferBackendMode.LocalFolder, HasExplicitBackendModePreference: true)),
+            desktopDetector: detector);
 
-        Assert.False(vmOAuthOverride.IsLocalFolderMode);
-        Assert.True(vmOAuthOverride.IsOAuthModeEnabled);
+        Assert.False(vmDefaultMode.IsLocalFolderMode);
+        Assert.True(vmDefaultMode.IsOAuthModeEnabled);
     }
 
     [Fact]
-    public void MainWindow_DefaultUi_HidesAllOAuthAndStatusClutter_ShowsFourCleanCards_LightAndDark_AndOpensFolderPicker()
+    public async Task TryAutoImportClientJsonFromDirectoriesAsync_ImportsValidJsonToDpapi_AndSkipsMalformedJson()
+    {
+        var dirBad = Path.Combine(_tempDir, "AutoImportBad");
+        var dirGood = Path.Combine(_tempDir, "AutoImportGood");
+        var dirEmpty = Path.Combine(_tempDir, "AutoImportEmpty");
+        Directory.CreateDirectory(dirBad);
+        Directory.CreateDirectory(dirGood);
+        Directory.CreateDirectory(dirEmpty);
+
+        await File.WriteAllTextAsync(Path.Combine(dirBad, "client_secret_bad.json"), "{ invalid json");
+        await File.WriteAllTextAsync(
+            Path.Combine(dirGood, "client_secret_1234567890.json"),
+            """
+            {
+              "installed": {
+                "client_id": "1234567890-abcdef.apps.googleusercontent.com",
+                "client_secret": "GOCSPX-TestValidSecretValue123"
+              }
+            }
+            """);
+
+        var store = new DpapiSecretStore(Path.Combine(_tempDir, "autoimport-secrets"));
+        var oauth = new GoogleOAuthService(store);
+        var repo = new SqliteJobRepository(Path.Combine(_tempDir, "autoimport.db"));
+        var vm = new MainViewModel(
+            store,
+            oauth,
+            new FakeLocalDialogService(),
+            new TestDiskSpaceProvider(50_000_000_000L, 1),
+            repository: repo,
+            defaultTempFolderPath: Path.Combine(_tempDir, "AutoImportTemp"),
+            settingsService: new InMemoryAppSettingsService(),
+            allowAutoDiscoverClientJson: true);
+
+        Assert.False(await vm.TryAutoImportClientJsonFromDirectoriesAsync([dirEmpty]));
+        Assert.True(await vm.TryAutoImportClientJsonFromDirectoriesAsync([dirBad, dirGood]));
+
+        var loaded = await oauth.LoadClientConfigAsync();
+        Assert.NotNull(loaded);
+        Assert.Equal("1234567890-abcdef.apps.googleusercontent.com", loaded!.ClientId);
+        Assert.Equal("GOCSPX-TestValidSecretValue123", loaded.ClientSecret);
+    }
+
+    [Fact]
+    public void MainWindow_DefaultUi_ShowsInAppLoginFourCards_HidesLocalDriveListAndOAuthLiterals_LightAndDark()
     {
         var mountG = Path.Combine(_tempDir, "UiG", "マイドライブ");
         var mountH = Path.Combine(_tempDir, "UiH", "マイドライブ");
-        var srcSub = Path.Combine(mountG, "PhotoData", "あ行");
-        Directory.CreateDirectory(srcSub);
+        Directory.CreateDirectory(mountG);
         Directory.CreateDirectory(mountH);
 
         var detector = new FakeDesktopDetector
@@ -690,7 +736,6 @@ public sealed class V120LocalFolderModeTests : IDisposable
             ]
         };
 
-        var memSettings = new InMemoryAppSettingsService();
         var store = new DpapiSecretStore(Path.Combine(_tempDir, "ui-secrets"));
         var repo = new SqliteJobRepository(Path.Combine(_tempDir, "ui-local.db"));
 
@@ -699,8 +744,12 @@ public sealed class V120LocalFolderModeTests : IDisposable
             EnsureWpfAppResources();
             foreach (var mode in new[] { AppThemeMode.Light, AppThemeMode.Dark })
             {
-                var themeSettings = new InMemoryAppSettingsService(new AppUiSettings(ThemeMode: mode));
-                using var themeSvc = new ThemeService(themeSettings, new FakeThemeDetector { IsDark = mode == AppThemeMode.Dark });
+                // Even if stale ui-settings.json had BackendMode = LocalFolder, default startup opens in-app Login UI
+                var staleSettings = new InMemoryAppSettingsService(new AppUiSettings(
+                    ThemeMode: mode,
+                    BackendMode: TransferBackendMode.LocalFolder,
+                    HasExplicitBackendModePreference: true));
+                using var themeSvc = new ThemeService(staleSettings, new FakeThemeDetector { IsDark = mode == AppThemeMode.Dark });
                 themeSvc.Initialize();
                 themeSvc.ApplyTransientOverride(mode);
 
@@ -710,11 +759,11 @@ public sealed class V120LocalFolderModeTests : IDisposable
                     secretStore: store,
                     repository: repo,
                     defaultTempFolderPath: Path.Combine(_tempDir, $"UiTemp_{mode}"),
-                    settingsService: memSettings,
+                    settingsService: staleSettings,
                     desktopDetector: detector);
 
-                Assert.True(vm.IsLocalFolderMode);
-                Assert.False(vm.IsOAuthModeEnabled);
+                Assert.True(vm.IsOAuthModeEnabled);
+                Assert.False(vm.IsLocalFolderMode);
 
                 var win = new MainWindow(vm, autoInitialize: false)
                 {
@@ -729,8 +778,8 @@ public sealed class V120LocalFolderModeTests : IDisposable
                     win.UpdateLayout();
                     PumpDispatcher();
 
-                    // Exactly 4 visible cards (Desktop Accounts, Folders, Storage, Progress)
-                    var card1 = FindTextBlock(win, UiStrings.SectionDesktopAccountsTitle);
+                    // Exactly 4 visible cards (Accounts Login, Folders, Storage, Progress)
+                    var card1 = FindTextBlock(win, UiStrings.SectionAccountsTitle);
                     var card2 = FindTextBlock(win, UiStrings.SectionFoldersTitle);
                     var card3 = FindTextBlock(win, UiStrings.SectionStorageTitle);
                     var card4 = FindTextBlock(win, UiStrings.SectionProgressTitle);
@@ -744,95 +793,58 @@ public sealed class V120LocalFolderModeTests : IDisposable
                     Assert.True(card3!.IsVisible);
                     Assert.True(card4!.IsVisible);
 
-                    // DesktopConnectionStatusText is completely removed from XAML
-                    Assert.Null(FindTextBlock(win, vm.DesktopConnectionStatusText));
+                    // Left/Right in-app login buttons must be visible
+                    var visibleButtons = FindVisualChildren<Button>(win).Where(b => b.IsVisible).ToList();
+                    Assert.Equal(2, visibleButtons.Count(b => string.Equals(b.Content?.ToString(), UiStrings.ButtonLogin, StringComparison.Ordinal)));
+                    Assert.Equal(2, visibleButtons.Count(b => string.Equals(b.Content?.ToString(), UiStrings.ButtonReauth, StringComparison.Ordinal)));
+                    Assert.Equal(2, visibleButtons.Count(b => string.Equals(b.Content?.ToString(), UiStrings.ButtonDisconnect, StringComparison.Ordinal)));
 
-                    // Legacy OAuth cards must remain Collapsed (not visible)
-                    var oauthCard1 = FindTextBlock(win, UiStrings.SectionOAuthTitle);
-                    var oauthCard2 = FindTextBlock(win, UiStrings.SectionAccountsTitle);
-                    Assert.NotNull(oauthCard1);
-                    Assert.NotNull(oauthCard2);
-                    Assert.False(oauthCard1!.IsVisible);
-                    Assert.False(oauthCard2!.IsVisible);
+                    // OAuth config card removed & Desktop/Local card must remain Collapsed
+                    Assert.Null(FindTextBlock(win, UiStrings.SectionOAuthTitle));
+                    var desktopCard = FindTextBlock(win, UiStrings.SectionDesktopAccountsTitle);
+                    Assert.NotNull(desktopCard);
+                    Assert.False(desktopCard!.IsVisible);
 
-                    // Zero visible TextBlock / Button / MenuItem contains "OAuth", "client_secret", or "フォルダ直接指定"
+                    // Zero visible TextBlock / Button / MenuItem contains "OAuth", "client_secret", "drive.readonly", or "フォルダ直接指定"
                     foreach (var tb in FindVisualChildren<TextBlock>(win).Where(t => t.IsVisible))
                     {
                         Assert.DoesNotContain("OAuth", tb.Text, StringComparison.OrdinalIgnoreCase);
                         Assert.DoesNotContain("client_secret", tb.Text, StringComparison.OrdinalIgnoreCase);
+                        Assert.DoesNotContain("drive.readonly", tb.Text, StringComparison.OrdinalIgnoreCase);
                         Assert.DoesNotContain("フォルダ直接指定", tb.Text, StringComparison.OrdinalIgnoreCase);
                     }
 
-                    foreach (var btn in FindVisualChildren<Button>(win).Where(b => b.IsVisible))
+                    foreach (var btn in visibleButtons)
                     {
                         var contentText = btn.Content?.ToString() ?? string.Empty;
                         Assert.DoesNotContain("OAuth", contentText, StringComparison.OrdinalIgnoreCase);
                         Assert.DoesNotContain("client_secret", contentText, StringComparison.OrdinalIgnoreCase);
+                        Assert.DoesNotContain("drive.readonly", contentText, StringComparison.OrdinalIgnoreCase);
                         Assert.DoesNotContain("フォルダ直接指定", contentText, StringComparison.OrdinalIgnoreCase);
                     }
 
+                    var topMenu = FindVisualChildren<Menu>(win).Single();
+                    var topHeaders = topMenu.Items.OfType<MenuItem>().Select(m => m.Header?.ToString()).ToList();
+                    Assert.Equal([UiStrings.MenuView, UiStrings.MenuSettings, UiStrings.MenuHelp], topHeaders);
+
                     var allMenuItems = EnumerateAllMenuItems(win).ToList();
-                    Assert.DoesNotContain(allMenuItems, mi => string.Equals(mi.Header?.ToString(), UiStrings.MenuOperationMode, StringComparison.Ordinal));
-                    Assert.Contains(allMenuItems, mi => string.Equals(mi.Header?.ToString(), UiStrings.MenuTheme, StringComparison.Ordinal));
+                    Assert.Contains(allMenuItems, mi => string.Equals(mi.Header?.ToString(), UiStrings.MenuAuthFileConfig, StringComparison.Ordinal));
                     foreach (var mi in allMenuItems)
                     {
                         var headerText = mi.Header?.ToString() ?? string.Empty;
                         Assert.DoesNotContain("OAuth", headerText, StringComparison.OrdinalIgnoreCase);
                         Assert.DoesNotContain("client_secret", headerText, StringComparison.OrdinalIgnoreCase);
+                        Assert.DoesNotContain("drive.readonly", headerText, StringComparison.OrdinalIgnoreCase);
                         Assert.DoesNotContain("フォルダ直接指定", headerText, StringComparison.OrdinalIgnoreCase);
                     }
 
-                    // All ComboBoxes render DisplayName ("未選択" initially) cleanly without record ToString() leaks
-                    var comboBoxes = FindVisualChildren<ComboBox>(win).ToList();
-                    Assert.Equal(4, comboBoxes.Count);
-                    foreach (var cb in comboBoxes)
+                    // Only 2 visible ComboBoxes (OversizePolicy & ConflictPolicy), no local drive ComboBoxes shown
+                    var visibleComboBoxes = FindVisualChildren<ComboBox>(win).Where(c => c.IsVisible).ToList();
+                    Assert.Equal(2, visibleComboBoxes.Count);
+                    foreach (var cb in visibleComboBoxes)
                     {
                         Assert.DoesNotContain("MountedGoogleDriveInfo", cb.Text, StringComparison.Ordinal);
                         Assert.DoesNotContain("EnumOption", cb.Text, StringComparison.Ordinal);
-                    }
-
-                    // Warning banner: Collapsed when Unselected, Collapsed when different drives, Visible ONLY when same drive
-                    var warningTb = FindTextBlockByBindingPath(win, nameof(MainViewModel.DesktopMountWarningText));
-                    Assert.NotNull(warningTb);
-                    Assert.False(warningTb!.IsVisible);
-
-                    vm.SelectedSourceMount = vm.SourceMountOptions.Single(m => !m.IsUnselected && m.MyDriveRootPath == mountG);
-                    vm.SelectedDestMount = vm.DestMountOptions.Single(m => !m.IsUnselected && m.MyDriveRootPath == mountG);
-                    PumpDispatcher();
-                    Assert.True(warningTb.IsVisible);
-                    Assert.Equal(UiStrings.DesktopWarningSameMount, warningTb.Text);
-
-                    vm.SelectedDestMount = vm.DestMountOptions.Single(m => !m.IsUnselected && m.MyDriveRootPath == mountH);
-                    PumpDispatcher();
-                    Assert.False(warningTb.IsVisible);
-
-                    // Reset selections to Unselected so memSettings stays clean for Dark iteration
-                    vm.SelectedSourceMount = vm.SourceMountOptions[0];
-                    vm.SelectedDestMount = vm.DestMountOptions[0];
-                    PumpDispatcher();
-
-                    // FolderPickerWindow opens cleanly on rooted LocalFileSystemDriveClient
-                    var rootedClient = new LocalFileSystemDriveClient(cacheReadHashes: true, rootDirectoryPath: mountG);
-                    var pickerVm = new FolderPickerViewModel(rootedClient, AccountRole.Source, uiDispatcher: Dispatcher.CurrentDispatcher);
-                    var pickerWin = new FolderPickerWindow(pickerVm)
-                    {
-                        ShowActivated = false,
-                        Left = -20000,
-                        Top = -20000
-                    };
-                    try
-                    {
-                        pickerWin.Show();
-                        pickerWin.UpdateLayout();
-                        PumpDispatcher();
-                        AwaitOnSta(pickerVm.InitializeAsync());
-                        PumpDispatcher();
-                        Assert.Single(pickerVm.ChildFolders, f => f.Name == "PhotoData");
-                    }
-                    finally
-                    {
-                        if (pickerWin.IsVisible) pickerWin.Close();
-                        PumpDispatcher();
                     }
                 }
                 finally
@@ -845,20 +857,6 @@ public sealed class V120LocalFolderModeTests : IDisposable
                 }
             }
         });
-    }
-
-    private static TextBlock? FindTextBlockByBindingPath(DependencyObject root, string bindingPath)
-    {
-        foreach (var tb in FindVisualChildren<TextBlock>(root))
-        {
-            var binding = System.Windows.Data.BindingOperations.GetBinding(tb, TextBlock.TextProperty);
-            if (binding is not null && string.Equals(binding.Path.Path, bindingPath, StringComparison.Ordinal))
-            {
-                return tb;
-            }
-        }
-
-        return null;
     }
 
     private static IEnumerable<MenuItem> EnumerateAllMenuItems(DependencyObject root)
