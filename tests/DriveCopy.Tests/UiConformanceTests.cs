@@ -60,6 +60,7 @@ public sealed partial class UiConformanceTests : IAsyncLifetime
             Assert.DoesNotContain("1.1.6", content, StringComparison.Ordinal);
             Assert.DoesNotContain("1.1.7", content, StringComparison.Ordinal);
             Assert.DoesNotContain("1.20", content, StringComparison.Ordinal);
+            Assert.DoesNotContain("1.2.0", content, StringComparison.Ordinal);
             Assert.DoesNotContain("qtaro-dev", content, StringComparison.OrdinalIgnoreCase);
         }
     }
