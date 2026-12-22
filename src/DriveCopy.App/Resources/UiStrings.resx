@@ -77,16 +77,16 @@
     <value>未設定（Google Cloud デスクトップ OAuth 設定が必要です）</value>
   </data>
   <data name="SectionAccountsTitle" xml:space="preserve">
-    <value>2. アカウント認証（独立セッション）</value>
+    <value>1. アカウント接続</value>
   </data>
   <data name="SourceAccountHeader" xml:space="preserve">
-    <value>コピー元アカウント（読み取り専用: drive.readonly）</value>
+    <value>コピー元アカウント（読み取り専用）</value>
   </data>
   <data name="DestAccountHeader" xml:space="preserve">
-    <value>コピー先アカウント（drive / 削除・上書き・権限変更なし）</value>
+    <value>コピー先アカウント（削除・上書き・権限変更なし）</value>
   </data>
   <data name="AccountNotAuthenticated" xml:space="preserve">
-    <value>未認証</value>
+    <value>未ログイン</value>
   </data>
   <data name="AccountAuthenticatedFormat" xml:space="preserve">
     <value>{0} ({1})</value>
@@ -1202,5 +1202,11 @@ Windows 11 向けアプリケーションです。</value>
   </data>
   <data name="DesktopErrorNotInstalled" xml:space="preserve">
     <value>パソコン版 Google ドライブが見つかりません。インストールしてログインしてください。</value>
+  </data>
+  <data name="MenuSettings" xml:space="preserve">
+    <value>設定(_S)</value>
+  </data>
+  <data name="MenuAuthFileConfig" xml:space="preserve">
+    <value>認証ファイル設定...</value>
   </data>
 </root>

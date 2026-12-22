@@ -398,4 +398,6 @@ public static class UiStrings
     public static string ButtonSwapDriveAccounts => GetString(nameof(ButtonSwapDriveAccounts));
     public static string DesktopWarningSameMount => GetString(nameof(DesktopWarningSameMount));
     public static string DesktopErrorNotInstalled => GetString(nameof(DesktopErrorNotInstalled));
+    public static string MenuSettings => GetString(nameof(MenuSettings));
+    public static string MenuAuthFileConfig => GetString(nameof(MenuAuthFileConfig));
 }

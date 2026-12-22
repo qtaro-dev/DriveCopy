@@ -32,6 +32,10 @@
                               Command="{Binding SetDarkThemeCommand}" />
                 </MenuItem>
             </MenuItem>
+            <MenuItem Header="{x:Static res:UiStrings.MenuSettings}">
+                <MenuItem Header="{x:Static res:UiStrings.MenuAuthFileConfig}"
+                          Command="{Binding ConfigureOAuthCommand}" />
+            </MenuItem>
             <MenuItem Header="{x:Static res:UiStrings.MenuHelp}">
                 <MenuItem Header="{x:Static res:UiStrings.MenuUserManual}"
                           Command="{Binding OpenUserManualCommand}" />
@@ -126,82 +130,63 @@
                     </StackPanel>
                 </Border>
 
-                <!-- Legacy OAuth Cards (only visible when explicitly started with -mode=oauth) -->
-                <StackPanel Visibility="{Binding IsOAuthModeEnabled, Converter={StaticResource BooleanToVisibilityConverter}}">
-                    <Border Style="{StaticResource CardBorderStyle}">
+                <!-- 1. In-App 2-Account Login (Default Mode) -->
+                <Border Style="{StaticResource CardBorderStyle}"
+                        Visibility="{Binding IsOAuthModeEnabled, Converter={StaticResource BooleanToVisibilityConverter}}">
+                    <StackPanel>
+                        <TextBlock Text="{x:Static res:UiStrings.SectionAccountsTitle}" Style="{StaticResource SectionHeaderStyle}" />
                         <Grid>
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*" />
-                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="12" />
+                                <ColumnDefinition Width="*" />
                             </Grid.ColumnDefinitions>
-                            <StackPanel Grid.Column="0">
-                                <TextBlock Text="{x:Static res:UiStrings.SectionOAuthTitle}" Style="{StaticResource SectionHeaderStyle}" Margin="0,0,0,4" />
-                                <TextBlock Text="{Binding OAuthConfigStatusText}" Foreground="{DynamicResource MutedTextBrush}" />
-                            </StackPanel>
-                            <Button Grid.Column="1"
-                                    Content="{x:Static res:UiStrings.ButtonConfigureOAuth}"
-                                    Command="{Binding ConfigureOAuthCommand}"
-                                    VerticalAlignment="Center"
-                                    Margin="12,0,0,0" />
-                        </Grid>
-                    </Border>
 
-                    <Border Style="{StaticResource CardBorderStyle}">
-                        <StackPanel>
-                            <TextBlock Text="{x:Static res:UiStrings.SectionAccountsTitle}" Style="{StaticResource SectionHeaderStyle}" />
-                            <Grid>
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="*" />
-                                    <ColumnDefinition Width="12" />
-                                    <ColumnDefinition Width="*" />
-                                </Grid.ColumnDefinitions>
-
-                                <!-- Source Account -->
-                                <Border Grid.Column="0" Style="{StaticResource SubCardBorderStyle}">
-                                    <StackPanel>
-                                        <TextBlock Text="{x:Static res:UiStrings.SourceAccountHeader}" FontWeight="SemiBold" Margin="0,0,0,6" />
-                                        <TextBlock Text="{Binding SourceAccountDisplay}" Margin="0,0,0,10" TextWrapping="Wrap" />
-                                        <StackPanel Orientation="Horizontal">
-                                            <Button Content="{x:Static res:UiStrings.ButtonLogin}" Command="{Binding AuthenticateSourceCommand}" Style="{StaticResource PrimaryButtonStyle}" />
-                                            <Button Content="{x:Static res:UiStrings.ButtonReauth}" Command="{Binding ReauthSourceCommand}" />
-                                            <Button Content="{x:Static res:UiStrings.ButtonDisconnect}" Command="{Binding DisconnectSourceCommand}" Style="{StaticResource DangerButtonStyle}" Margin="0" />
-                                        </StackPanel>
+                            <!-- Source Account -->
+                            <Border Grid.Column="0" Style="{StaticResource SubCardBorderStyle}">
+                                <StackPanel>
+                                    <TextBlock Text="{x:Static res:UiStrings.SourceAccountHeader}" FontWeight="SemiBold" Margin="0,0,0,6" />
+                                    <TextBlock Text="{Binding SourceAccountDisplay}" Margin="0,0,0,10" TextWrapping="Wrap" />
+                                    <StackPanel Orientation="Horizontal">
+                                        <Button Content="{x:Static res:UiStrings.ButtonLogin}" Command="{Binding AuthenticateSourceCommand}" Style="{StaticResource PrimaryButtonStyle}" />
+                                        <Button Content="{x:Static res:UiStrings.ButtonReauth}" Command="{Binding ReauthSourceCommand}" />
+                                        <Button Content="{x:Static res:UiStrings.ButtonDisconnect}" Command="{Binding DisconnectSourceCommand}" Style="{StaticResource DangerButtonStyle}" Margin="0" />
                                     </StackPanel>
-                                </Border>
-
-                                <!-- Destination Account -->
-                                <Border Grid.Column="2" Style="{StaticResource SubCardBorderStyle}">
-                                    <StackPanel>
-                                        <TextBlock Text="{x:Static res:UiStrings.DestAccountHeader}" FontWeight="SemiBold" Margin="0,0,0,6" />
-                                        <TextBlock Text="{Binding DestAccountDisplay}" Margin="0,0,0,10" TextWrapping="Wrap" />
-                                        <StackPanel Orientation="Horizontal">
-                                            <Button Content="{x:Static res:UiStrings.ButtonLogin}" Command="{Binding AuthenticateDestCommand}" Style="{StaticResource PrimaryButtonStyle}" />
-                                            <Button Content="{x:Static res:UiStrings.ButtonReauth}" Command="{Binding ReauthDestCommand}" />
-                                            <Button Content="{x:Static res:UiStrings.ButtonDisconnect}" Command="{Binding DisconnectDestCommand}" Style="{StaticResource DangerButtonStyle}" Margin="0" />
-                                        </StackPanel>
-                                    </StackPanel>
-                                </Border>
-                            </Grid>
-
-                            <Border Background="{DynamicResource WarningBgBrush}"
-                                    Padding="10,6"
-                                    CornerRadius="4"
-                                    Margin="0,10,0,0">
-                                <Border.Style>
-                                    <Style TargetType="Border">
-                                        <Setter Property="Visibility" Value="Visible" />
-                                        <Style.Triggers>
-                                            <DataTrigger Binding="{Binding AccountWarningText}" Value="">
-                                                <Setter Property="Visibility" Value="Collapsed" />
-                                            </DataTrigger>
-                                        </Style.Triggers>
-                                    </Style>
-                                </Border.Style>
-                                <TextBlock Text="{Binding AccountWarningText}" Foreground="{DynamicResource WarningTextBrush}" FontWeight="SemiBold" TextWrapping="Wrap" />
+                                </StackPanel>
                             </Border>
-                        </StackPanel>
-                    </Border>
-                </StackPanel>
+
+                            <!-- Destination Account -->
+                            <Border Grid.Column="2" Style="{StaticResource SubCardBorderStyle}">
+                                <StackPanel>
+                                    <TextBlock Text="{x:Static res:UiStrings.DestAccountHeader}" FontWeight="SemiBold" Margin="0,0,0,6" />
+                                    <TextBlock Text="{Binding DestAccountDisplay}" Margin="0,0,0,10" TextWrapping="Wrap" />
+                                    <StackPanel Orientation="Horizontal">
+                                        <Button Content="{x:Static res:UiStrings.ButtonLogin}" Command="{Binding AuthenticateDestCommand}" Style="{StaticResource PrimaryButtonStyle}" />
+                                        <Button Content="{x:Static res:UiStrings.ButtonReauth}" Command="{Binding ReauthDestCommand}" />
+                                        <Button Content="{x:Static res:UiStrings.ButtonDisconnect}" Command="{Binding DisconnectDestCommand}" Style="{StaticResource DangerButtonStyle}" Margin="0" />
+                                    </StackPanel>
+                                </StackPanel>
+                            </Border>
+                        </Grid>
+
+                        <Border Background="{DynamicResource WarningBgBrush}"
+                                Padding="10,6"
+                                CornerRadius="4"
+                                Margin="0,10,0,0">
+                            <Border.Style>
+                                <Style TargetType="Border">
+                                    <Setter Property="Visibility" Value="Visible" />
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding AccountWarningText}" Value="">
+                                            <Setter Property="Visibility" Value="Collapsed" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </Border.Style>
+                            <TextBlock Text="{Binding AccountWarningText}" Foreground="{DynamicResource WarningTextBrush}" FontWeight="SemiBold" TextWrapping="Wrap" />
+                        </Border>
+                    </StackPanel>
+                </Border>
 
             <!-- 3. Folder Selection -->
             <Border Style="{StaticResource CardBorderStyle}">
