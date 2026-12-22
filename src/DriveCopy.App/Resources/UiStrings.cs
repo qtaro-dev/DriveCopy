@@ -374,4 +374,23 @@ public static class UiStrings
     public static string ErrorLocalTempInsideSource => GetString(nameof(ErrorLocalTempInsideSource));
     public static string AccountCompareLabelVerifySha256 => GetString(nameof(AccountCompareLabelVerifySha256));
     public static string CliCompareLocalMissingArgs => GetString(nameof(CliCompareLocalMissingArgs));
+    public static string SectionDesktopDriveTitle => GetString(nameof(SectionDesktopDriveTitle));
+    public static string ButtonSwitchToOAuthMode => GetString(nameof(ButtonSwitchToOAuthMode));
+    public static string ButtonSwitchToDesktopMode => GetString(nameof(ButtonSwitchToDesktopMode));
+    public static string DesktopStatusTwoOrMoreFormat => GetString(nameof(DesktopStatusTwoOrMoreFormat));
+    public static string DesktopStatusSingleDrive => GetString(nameof(DesktopStatusSingleDrive));
+    public static string DesktopStatusInstalledNoDrives => GetString(nameof(DesktopStatusInstalledNoDrives));
+    public static string DesktopStatusNotInstalledFallback => GetString(nameof(DesktopStatusNotInstalledFallback));
+    public static string SectionDesktopAccountsTitle => GetString(nameof(SectionDesktopAccountsTitle));
+    public static string DesktopSourceAccountHeader => GetString(nameof(DesktopSourceAccountHeader));
+    public static string DesktopDestAccountHeader => GetString(nameof(DesktopDestAccountHeader));
+    public static string ButtonAddDriveAccount => GetString(nameof(ButtonAddDriveAccount));
+    public static string ButtonRefreshMountedDrives => GetString(nameof(ButtonRefreshMountedDrives));
+    public static string ButtonSelectCustomMount => GetString(nameof(ButtonSelectCustomMount));
+    public static string DesktopWarningSingleDriveFormat => GetString(nameof(DesktopWarningSingleDriveFormat));
+    public static string DesktopWarningSameMountFormat => GetString(nameof(DesktopWarningSameMountFormat));
+    public static string DesktopAddAccountGuideInstalled => GetString(nameof(DesktopAddAccountGuideInstalled));
+    public static string DesktopAddAccountGuideNotInstalled => GetString(nameof(DesktopAddAccountGuideNotInstalled));
+    public static string DialogSelectCustomMountSourceTitle => GetString(nameof(DialogSelectCustomMountSourceTitle));
+    public static string DialogSelectCustomMountDestTitle => GetString(nameof(DialogSelectCustomMountDestTitle));
 }

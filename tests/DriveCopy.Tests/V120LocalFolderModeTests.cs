@@ -11,6 +11,7 @@ using DriveCopy.App.Commands;
 using DriveCopy.App.Resources;
 using DriveCopy.App.Services;
 using DriveCopy.App.ViewModels;
+using DriveCopy.App.Views;
 using DriveCopy.Core.Auth;
 using DriveCopy.Core.Drive;
 using DriveCopy.Core.Persistence;
@@ -249,14 +250,24 @@ public sealed class V120LocalFolderModeTests : IDisposable
         var store = new DpapiSecretStore(Path.Combine(_tempDir, "vm-secrets"));
         var dialog = new FakeLocalDialogService { ConfirmStartResult = true };
         var repo = new SqliteJobRepository(Path.Combine(_tempDir, "guard.db"));
+        var fakeDetector = new FakeDesktopDetector
+        {
+            IsInstalled = true,
+            Mounts =
+            [
+                GoogleDriveDesktopDetector.CreateCustomFolderMount(Path.Combine(_tempDir, "StubSrc")),
+                GoogleDriveDesktopDetector.CreateCustomFolderMount(destParent)
+            ]
+        };
         var vm = new MainViewModel(
             store,
             new GoogleOAuthService(store),
             dialog,
             new TestDiskSpaceProvider(50_000_000_000L, 1),
             repository: repo,
-            settingsService: new InMemoryAppSettingsService(new AppUiSettings(BackendMode: TransferBackendMode.LocalFolder)),
-            backendMode: TransferBackendMode.LocalFolder);
+            settingsService: new InMemoryAppSettingsService(new AppUiSettings(BackendMode: TransferBackendMode.LocalFolder, HasExplicitBackendModePreference: true)),
+            backendMode: TransferBackendMode.LocalFolder,
+            desktopDetector: fakeDetector);
 
         var nestedDest = Path.Combine(srcRoot, "NestedDest");
         var nestedTemp = Path.Combine(srcRoot, "NestedTemp");
@@ -385,114 +396,365 @@ public sealed class V120LocalFolderModeTests : IDisposable
     }
 
     [Fact]
-    public void MainViewModel_DefaultStartsInLocalFolderMode_HidesOAuthCards_SavesFolders_AndSwitchesToOAuthMode()
+    public async Task DesktopDriveDetectorAndRootedClient_AutoDetectsTwoAccounts_BrowsesFolderPicker_CopiesWithSha256_AndCompares()
     {
-        // Legacy ui-settings.json without BackendMode defaults to LocalFolder
-        var settingsFile = Path.Combine(_tempDir, "legacy-ui-settings.json");
-        File.WriteAllText(settingsFile, "{\"ThemeMode\":\"Dark\",\"DownloadParallelism\":5}", Encoding.UTF8);
-        var fileSettings = new AppSettingsService(settingsFile);
-        Assert.Equal(TransferBackendMode.LocalFolder, fileSettings.Load().BackendMode);
+        var mountG = Path.Combine(_tempDir, "MountG", "マイドライブ");
+        var mountH = Path.Combine(_tempDir, "MountH", "マイドライブ");
+        var srcSub = Path.Combine(mountG, "PhotoData", "あ行");
+        var srcEmpty = Path.Combine(srcSub, "空フォルダ");
+        Directory.CreateDirectory(srcEmpty);
+        Directory.CreateDirectory(mountH);
 
-        var srcLocal = Path.Combine(_tempDir, "UiSrc", "MyBatch");
-        var dstLocal = Path.Combine(_tempDir, "UiDst");
-        Directory.CreateDirectory(srcLocal);
-        Directory.CreateDirectory(dstLocal);
-        File.WriteAllBytes(Path.Combine(srcLocal, "item.bin"), [10, 20, 30]);
+        var fileBytes = RandomNumberGenerator.GetBytes(65536 + 77);
+        await File.WriteAllBytesAsync(Path.Combine(srcSub, "family.jpg"), fileBytes);
+
+        var mounts = new List<MountedGoogleDriveInfo>
+        {
+            new(mountG, Path.Combine(_tempDir, "MountG") + Path.DirectorySeparatorChar, mountG, "Google ドライブ", $"Google ドライブ (G:) — {mountG}"),
+            new(mountH, Path.Combine(_tempDir, "MountH") + Path.DirectorySeparatorChar, mountH, "Google ドライブ", $"Google ドライブ (H:) — {mountH}")
+        };
+        var detector = new FakeDesktopDetector { IsInstalled = true, Mounts = mounts };
+
+        // Rooted client resolves "root", "マイドライブ / ...", and relative paths cleanly
+        var rootedSrcClient = new LocalFileSystemDriveClient(cacheReadHashes: true, rootDirectoryPath: mountG);
+        var resolver = new DriveFolderResolver();
+        var relResolved = await resolver.ResolveFolderAsync(rootedSrcClient, "PhotoData/あ行");
+        var jaResolved = await resolver.ResolveFolderAsync(rootedSrcClient, "マイドライブ / PhotoData / あ行");
+        Assert.Equal(srcSub, relResolved.Id);
+        Assert.Equal("マイドライブ / PhotoData / あ行", relResolved.FullPath);
+        Assert.Equal(relResolved.FullPath, jaResolved.FullPath);
+
+        // FolderPickerViewModel navigates マイドライブ -> PhotoData -> あ行 and blocks selecting root on Source
+        var srcPickerVm = new FolderPickerViewModel(rootedSrcClient, AccountRole.Source);
+        await srcPickerVm.InitializeAsync();
+        Assert.True(srcPickerVm.IsAtRoot);
+        Assert.False(srcPickerVm.SelectCurrentCommand.CanExecute(null));
+        var photoChild = Assert.Single(srcPickerVm.ChildFolders, f => f.Name == "PhotoData");
+        await ((AsyncRelayCommand)srcPickerVm.OpenChildCommand).ExecuteAsync(photoChild);
+        var aChild = Assert.Single(srcPickerVm.ChildFolders, f => f.Name == "あ行");
+        await ((AsyncRelayCommand)srcPickerVm.OpenChildCommand).ExecuteAsync(aChild);
+        Assert.Equal("マイドライブ / PhotoData / あ行", srcPickerVm.CurrentPathDisplay);
+        await ((AsyncRelayCommand)srcPickerVm.SelectCurrentCommand).ExecuteAsync();
+        Assert.NotNull(srcPickerVm.SelectedResolvedFolder);
+        Assert.Equal(srcSub, srcPickerVm.SelectedResolvedFolder!.Id);
+
+        // Destination FolderPickerViewModel creates new folder inside H:\マイドライブ
+        var rootedDstClient = new LocalFileSystemDriveClient(cacheReadHashes: false, rootDirectoryPath: mountH);
+        var dstPickerVm = new FolderPickerViewModel(rootedDstClient, AccountRole.Destination);
+        await dstPickerVm.InitializeAsync();
+        dstPickerVm.NewFolderName = "2026_受取";
+        await ((AsyncRelayCommand)dstPickerVm.CreateFolderCommand).ExecuteAsync();
+        var createdDstFolder = Path.Combine(mountH, "2026_受取");
+        Assert.True(Directory.Exists(createdDstFolder));
+        await ((AsyncRelayCommand)dstPickerVm.OpenChildCommand).ExecuteAsync(
+            Assert.Single(dstPickerVm.ChildFolders, f => f.Name == "2026_受取"));
+        await ((AsyncRelayCommand)dstPickerVm.SelectCurrentCommand).ExecuteAsync();
+        Assert.Equal(createdDstFolder, dstPickerVm.SelectedResolvedFolder!.Id);
+
+        // Production MainViewModel auto-bypasses OAuth when Google Drive for desktop is installed
+        var store = new DpapiSecretStore(Path.Combine(_tempDir, "desktop-secrets"));
+        var repo = new SqliteJobRepository(Path.Combine(_tempDir, "desktop.db"));
+        var dialog = new FakeLocalDialogService
+        {
+            ConfirmStartResult = true,
+            PickerResultsByRole =
+            {
+                [AccountRole.Source] = srcPickerVm.SelectedResolvedFolder!,
+                [AccountRole.Destination] = dstPickerVm.SelectedResolvedFolder!
+            }
+        };
+
+        var vm = new MainViewModel(
+            themeService: null,
+            appInfoProvider: new AppInfoProvider(typeof(MainViewModel).Assembly),
+            secretStore: store,
+            repository: repo,
+            defaultTempFolderPath: Path.Combine(_tempDir, "DesktopTemp"),
+            settingsService: new InMemoryAppSettingsService(),
+            desktopDetector: detector);
+
+        var dialogField = typeof(MainViewModel).GetField("_dialogService", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!;
+        dialogField.SetValue(vm, dialog);
+        var diskField = typeof(MainViewModel).GetField("_diskSpaceProvider", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!;
+        diskField.SetValue(vm, new TestDiskSpaceProvider(50_000_000_000L, 1));
+
+        Assert.True(vm.IsLocalFolderMode);
+        Assert.False(vm.IsOAuthModeEnabled);
+        Assert.Equal(mountG, vm.SelectedSourceMount?.MyDriveRootPath);
+        Assert.Equal(mountH, vm.SelectedDestMount?.MyDriveRootPath);
+        Assert.Equal(string.Empty, vm.DesktopMountWarningText);
+
+        await ((AsyncRelayCommand)vm.BrowseSourceFolderCommand).ExecuteAsync();
+        await ((AsyncRelayCommand)vm.BrowseDestFolderCommand).ExecuteAsync();
+        Assert.Equal("マイドライブ / PhotoData / あ行", vm.SourceFolderResolvedPath);
+        Assert.Equal("マイドライブ / 2026_受取", vm.DestFolderResolvedPath);
+
+        await ((AsyncRelayCommand)vm.ScanCommand).ExecuteAsync();
+        Assert.NotNull(vm.LastScanSummary);
+
+        await ((AsyncRelayCommand)vm.StartCommand).ExecuteAsync();
+        Assert.True(vm.LastTransferResult!.IsFullyVerified);
+        Assert.Equal(JobCompletionOutcome.CompleteSuccess, vm.LastTransferResult.AuditResult!.Outcome);
+        Assert.True(Directory.Exists(Path.Combine(createdDstFolder, "あ行", "空フォルダ")));
+        Assert.Equal(fileBytes, await File.ReadAllBytesAsync(Path.Combine(createdDstFolder, "あ行", "family.jpg")));
+
+        var cmpReport = await AccountDriveComparisonService.CompareAsync(
+            rootedSrcClient,
+            srcSub,
+            rootedDstClient,
+            createdDstFolder,
+            new AccountDriveComparisonOptions(VerifySha256: true));
+        Assert.True(cmpReport.IsSafeToDeleteSource);
+        Assert.Equal(1, cmpReport.MatchedCount);
+    }
+
+    [Fact]
+    public void DesktopDriveDetector_SingleMountShowsWarningAndEnablesOnSecondMount_NotInstalledStillDefaultsToDesktopMode()
+    {
+        var mountG = Path.Combine(_tempDir, "SingleG", "マイドライブ");
+        var mountH = Path.Combine(_tempDir, "SingleH", "マイドライブ");
+        Directory.CreateDirectory(mountG);
+        Directory.CreateDirectory(mountH);
+
+        var detector = new FakeDesktopDetector
+        {
+            IsInstalled = true,
+            Mounts =
+            [
+                new(mountG, Path.Combine(_tempDir, "SingleG") + Path.DirectorySeparatorChar, mountG, "Google ドライブ", $"Google ドライブ (G:) — {mountG}")
+            ]
+        };
+
+        var store = new DpapiSecretStore(Path.Combine(_tempDir, "single-secrets"));
+        var repo = new SqliteJobRepository(Path.Combine(_tempDir, "single.db"));
+        var vm = new MainViewModel(
+            themeService: null,
+            appInfoProvider: new AppInfoProvider(typeof(MainViewModel).Assembly),
+            secretStore: store,
+            repository: repo,
+            defaultTempFolderPath: Path.Combine(_tempDir, "SingleTemp"),
+            settingsService: new InMemoryAppSettingsService(),
+            desktopDetector: detector);
+
+        Assert.True(vm.IsLocalFolderMode);
+        Assert.NotNull(vm.SelectedSourceMount);
+        Assert.Null(vm.SelectedDestMount);
+        Assert.Contains("別のアカウントを追加", vm.DesktopMountWarningText, StringComparison.Ordinal);
+        Assert.False(vm.BrowseDestFolderCommand.CanExecute(null));
+
+        // Add 2nd mount and click 再検出 -> Dest auto-selects 2nd mount and warning clears
+        detector.Mounts.Add(new(mountH, Path.Combine(_tempDir, "SingleH") + Path.DirectorySeparatorChar, mountH, "Google ドライブ", $"Google ドライブ (H:) — {mountH}"));
+        vm.RefreshMountedDrivesCommand.Execute(null);
+
+        Assert.NotNull(vm.SelectedDestMount);
+        Assert.Equal(mountH, vm.SelectedDestMount!.MyDriveRootPath);
+        Assert.Equal(string.Empty, vm.DesktopMountWarningText);
+        Assert.True(vm.BrowseDestFolderCommand.CanExecute(null));
+
+        // Not installed + 0 mounts -> normal startup STILL stays in LocalFolder mode (never falls back to OAuth UI)
+        var noDesktopDetector = new FakeDesktopDetector { IsInstalled = false, Mounts = [] };
+        var vmDefault = new MainViewModel(
+            themeService: null,
+            appInfoProvider: new AppInfoProvider(typeof(MainViewModel).Assembly),
+            secretStore: store,
+            repository: repo,
+            defaultTempFolderPath: Path.Combine(_tempDir, "NoDesktopTemp"),
+            settingsService: new InMemoryAppSettingsService(),
+            desktopDetector: noDesktopDetector);
+
+        Assert.True(vmDefault.IsLocalFolderMode);
+        Assert.False(vmDefault.IsOAuthModeEnabled);
+        Assert.DoesNotContain("OAuth", vmDefault.DesktopConnectionStatusText, StringComparison.OrdinalIgnoreCase);
+
+        // Explicit CLI override (--mode=oauth) can still opt in for internal/CLI compatibility
+        var vmOAuthOverride = new MainViewModel(
+            themeService: null,
+            appInfoProvider: new AppInfoProvider(typeof(MainViewModel).Assembly),
+            secretStore: store,
+            repository: repo,
+            defaultTempFolderPath: Path.Combine(_tempDir, "OAuthTemp"),
+            settingsService: new InMemoryAppSettingsService(),
+            backendModeOverride: TransferBackendMode.GoogleDriveOAuth,
+            desktopDetector: noDesktopDetector);
+
+        Assert.False(vmOAuthOverride.IsLocalFolderMode);
+        Assert.True(vmOAuthOverride.IsOAuthModeEnabled);
+    }
+
+    [Fact]
+    public void MainWindow_DefaultUi_HidesAllOAuthControls_ShowsFourDesktopCards_LightAndDark_AndOpensFolderPicker()
+    {
+        var mountG = Path.Combine(_tempDir, "UiG", "マイドライブ");
+        var mountH = Path.Combine(_tempDir, "UiH", "マイドライブ");
+        var srcSub = Path.Combine(mountG, "PhotoData", "あ行");
+        Directory.CreateDirectory(srcSub);
+        Directory.CreateDirectory(mountH);
+
+        var detector = new FakeDesktopDetector
+        {
+            IsInstalled = true,
+            Mounts =
+            [
+                new(mountG, Path.Combine(_tempDir, "UiG") + Path.DirectorySeparatorChar, mountG, "Google ドライブ", $"Google ドライブ (G:) — {mountG}"),
+                new(mountH, Path.Combine(_tempDir, "UiH") + Path.DirectorySeparatorChar, mountH, "Google ドライブ", $"Google ドライブ (H:) — {mountH}")
+            ]
+        };
 
         var memSettings = new InMemoryAppSettingsService();
         var store = new DpapiSecretStore(Path.Combine(_tempDir, "ui-secrets"));
         var repo = new SqliteJobRepository(Path.Combine(_tempDir, "ui-local.db"));
-        var dialog = new FakeLocalDialogService
-        {
-            FoldersToReturn = new Queue<string>([srcLocal, dstLocal]),
-            ConfirmStartResult = true
-        };
 
-        // Check production MainViewModel via STA MainWindow rendering
         RunOnSta(() =>
         {
             EnsureWpfAppResources();
-            var vm = new MainViewModel(
-                themeService: null,
-                appInfoProvider: new AppInfoProvider(typeof(MainViewModel).Assembly),
-                secretStore: store,
-                repository: repo,
-                defaultTempFolderPath: Path.Combine(_tempDir, "UiTemp"),
-                settingsService: memSettings);
-
-            Assert.True(vm.IsLocalFolderMode);
-            Assert.False(vm.IsOAuthModeEnabled);
-
-            var dialogField = typeof(MainViewModel).GetField("_dialogService", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!;
-            dialogField.SetValue(vm, dialog);
-
-            var win = new MainWindow(vm, autoInitialize: false)
+            foreach (var mode in new[] { AppThemeMode.Light, AppThemeMode.Dark })
             {
-                ShowActivated = false,
-                Left = -20000,
-                Top = -20000
-            };
+                var themeSettings = new InMemoryAppSettingsService(new AppUiSettings(ThemeMode: mode));
+                using var themeSvc = new ThemeService(themeSettings, new FakeThemeDetector { IsDark = mode == AppThemeMode.Dark });
+                themeSvc.Initialize();
+                themeSvc.ApplyTransientOverride(mode);
 
-            try
-            {
-                win.Show();
-                win.UpdateLayout();
-                PumpDispatcher();
-
-                var oauthHeader = FindTextBlock(win, UiStrings.SectionOAuthTitle);
-                var accountsHeader = FindTextBlock(win, UiStrings.SectionAccountsTitle);
-                Assert.NotNull(oauthHeader);
-                Assert.NotNull(accountsHeader);
-                Assert.Equal(Visibility.Collapsed, FindParentCard(oauthHeader!).Visibility);
-                Assert.Equal(Visibility.Collapsed, FindParentCard(accountsHeader!).Visibility);
-
-                // Browse Source & Dest in Local Folder Mode without OAuth
-                AwaitOnSta(((AsyncRelayCommand)vm.BrowseSourceFolderCommand).ExecuteAsync());
-                AwaitOnSta(((AsyncRelayCommand)vm.BrowseDestFolderCommand).ExecuteAsync());
-
-                Assert.Equal(srcLocal, vm.SourceFolderResolvedPath);
-                Assert.Equal(dstLocal, vm.DestFolderResolvedPath);
-                Assert.True(vm.ScanCommand.CanExecute(null));
-                Assert.True(vm.CompareDrivesCommand.CanExecute(null));
-
-                // Settings remembered (and restored on a fresh instance)
-                Assert.Equal(srcLocal, memSettings.Load().LastLocalSourceFolderPath);
-                Assert.Equal(dstLocal, memSettings.Load().LastLocalDestFolderPath);
-                var vmRestored = new MainViewModel(
-                    themeService: null,
+                var vm = new MainViewModel(
+                    themeService: themeSvc,
                     appInfoProvider: new AppInfoProvider(typeof(MainViewModel).Assembly),
                     secretStore: store,
                     repository: repo,
-                    defaultTempFolderPath: Path.Combine(_tempDir, "UiTemp"),
-                    settingsService: memSettings);
-                AwaitOnSta(vmRestored.InitializeAsync());
-                Assert.Equal(srcLocal, vmRestored.SourceFolderResolvedPath);
-                Assert.Equal(dstLocal, vmRestored.DestFolderResolvedPath);
+                    defaultTempFolderPath: Path.Combine(_tempDir, $"UiTemp_{mode}"),
+                    settingsService: memSettings,
+                    desktopDetector: detector);
 
-                // Switch to OAuth mode -> Sections 1 & 2 become Visible
-                vm.SetOAuthModeCommand.Execute(null);
-                PumpDispatcher();
-                Assert.True(vm.IsOAuthModeEnabled);
-                Assert.Equal(TransferBackendMode.GoogleDriveOAuth, memSettings.Load().BackendMode);
-                Assert.Equal(Visibility.Visible, FindParentCard(oauthHeader!).Visibility);
-                Assert.Equal(Visibility.Visible, FindParentCard(accountsHeader!).Visibility);
-
-                // Switch back to Local Folder mode -> saved local folders restored
-                vm.SetLocalFolderModeCommand.Execute(null);
-                PumpDispatcher();
                 Assert.True(vm.IsLocalFolderMode);
-                Assert.Equal(srcLocal, vm.SourceFolderResolvedPath);
-                Assert.Equal(dstLocal, vm.DestFolderResolvedPath);
-            }
-            finally
-            {
-                if (win.IsVisible)
+                Assert.False(vm.IsOAuthModeEnabled);
+
+                var win = new MainWindow(vm, autoInitialize: false)
                 {
-                    win.Close();
+                    ShowActivated = false,
+                    Left = -20000,
+                    Top = -20000
+                };
+
+                try
+                {
+                    win.Show();
+                    win.UpdateLayout();
+                    PumpDispatcher();
+
+                    // Exactly 4 visible cards (Desktop Accounts, Folders, Storage, Progress)
+                    var card1 = FindTextBlock(win, UiStrings.SectionDesktopAccountsTitle);
+                    var card2 = FindTextBlock(win, UiStrings.SectionFoldersTitle);
+                    var card3 = FindTextBlock(win, UiStrings.SectionStorageTitle);
+                    var card4 = FindTextBlock(win, UiStrings.SectionProgressTitle);
+
+                    Assert.NotNull(card1);
+                    Assert.NotNull(card2);
+                    Assert.NotNull(card3);
+                    Assert.NotNull(card4);
+                    Assert.True(card1!.IsVisible);
+                    Assert.True(card2!.IsVisible);
+                    Assert.True(card3!.IsVisible);
+                    Assert.True(card4!.IsVisible);
+
+                    // Legacy OAuth cards must remain Collapsed (not visible)
+                    var oauthCard1 = FindTextBlock(win, UiStrings.SectionOAuthTitle);
+                    var oauthCard2 = FindTextBlock(win, UiStrings.SectionAccountsTitle);
+                    Assert.NotNull(oauthCard1);
+                    Assert.NotNull(oauthCard2);
+                    Assert.False(oauthCard1!.IsVisible);
+                    Assert.False(oauthCard2!.IsVisible);
+
+                    // Zero visible TextBlock / Button / MenuItem contains "OAuth" or "client_secret"
+                    foreach (var tb in FindVisualChildren<TextBlock>(win).Where(t => t.IsVisible))
+                    {
+                        Assert.DoesNotContain("OAuth", tb.Text, StringComparison.OrdinalIgnoreCase);
+                        Assert.DoesNotContain("client_secret", tb.Text, StringComparison.OrdinalIgnoreCase);
+                    }
+
+                    foreach (var btn in FindVisualChildren<Button>(win).Where(b => b.IsVisible))
+                    {
+                        var contentText = btn.Content?.ToString() ?? string.Empty;
+                        Assert.DoesNotContain("OAuth", contentText, StringComparison.OrdinalIgnoreCase);
+                        Assert.DoesNotContain("client_secret", contentText, StringComparison.OrdinalIgnoreCase);
+                    }
+
+                    var allMenuItems = EnumerateAllMenuItems(win).ToList();
+                    Assert.DoesNotContain(allMenuItems, mi => string.Equals(mi.Header?.ToString(), UiStrings.MenuOperationMode, StringComparison.Ordinal));
+                    Assert.Contains(allMenuItems, mi => string.Equals(mi.Header?.ToString(), UiStrings.MenuTheme, StringComparison.Ordinal));
+                    foreach (var mi in allMenuItems)
+                    {
+                        var headerText = mi.Header?.ToString() ?? string.Empty;
+                        Assert.DoesNotContain("OAuth", headerText, StringComparison.OrdinalIgnoreCase);
+                        Assert.DoesNotContain("client_secret", headerText, StringComparison.OrdinalIgnoreCase);
+                    }
+
+                    // All ComboBoxes render DisplayName cleanly without record ToString() leaks
+                    var comboBoxes = FindVisualChildren<ComboBox>(win).ToList();
+                    Assert.Equal(4, comboBoxes.Count);
+                    foreach (var cb in comboBoxes)
+                    {
+                        Assert.DoesNotContain("MountedGoogleDriveInfo", cb.Text, StringComparison.Ordinal);
+                        Assert.DoesNotContain("EnumOption", cb.Text, StringComparison.Ordinal);
+                    }
+
+                    // FolderPickerWindow opens cleanly on rooted LocalFileSystemDriveClient
+                    var rootedClient = new LocalFileSystemDriveClient(cacheReadHashes: true, rootDirectoryPath: mountG);
+                    var pickerVm = new FolderPickerViewModel(rootedClient, AccountRole.Source, uiDispatcher: Dispatcher.CurrentDispatcher);
+                    var pickerWin = new FolderPickerWindow(pickerVm)
+                    {
+                        ShowActivated = false,
+                        Left = -20000,
+                        Top = -20000
+                    };
+                    try
+                    {
+                        pickerWin.Show();
+                        pickerWin.UpdateLayout();
+                        PumpDispatcher();
+                        AwaitOnSta(pickerVm.InitializeAsync());
+                        PumpDispatcher();
+                        Assert.Single(pickerVm.ChildFolders, f => f.Name == "PhotoData");
+                    }
+                    finally
+                    {
+                        if (pickerWin.IsVisible) pickerWin.Close();
+                        PumpDispatcher();
+                    }
                 }
-                PumpDispatcher();
+                finally
+                {
+                    if (win.IsVisible)
+                    {
+                        win.Close();
+                    }
+                    PumpDispatcher();
+                }
             }
         });
+    }
+
+    private static IEnumerable<MenuItem> EnumerateAllMenuItems(DependencyObject root)
+    {
+        foreach (var topMenu in FindVisualChildren<Menu>(root))
+        {
+            foreach (var item in topMenu.Items.OfType<MenuItem>())
+            {
+                foreach (var nested in FlattenMenuItem(item))
+                {
+                    yield return nested;
+                }
+            }
+        }
+    }
+
+    private static IEnumerable<MenuItem> FlattenMenuItem(MenuItem item)
+    {
+        yield return item;
+        foreach (var child in item.Items.OfType<MenuItem>())
+        {
+            foreach (var nested in FlattenMenuItem(child))
+            {
+                yield return nested;
+            }
+        }
     }
 
     private static void AwaitOnSta(Task task)
@@ -618,6 +880,24 @@ public sealed class V120LocalFolderModeTests : IDisposable
         return null;
     }
 
+    private static IEnumerable<T> FindVisualChildren<T>(DependencyObject root) where T : DependencyObject
+    {
+        var count = VisualTreeHelper.GetChildrenCount(root);
+        for (var i = 0; i < count; i++)
+        {
+            var child = VisualTreeHelper.GetChild(root, i);
+            if (child is T typed)
+            {
+                yield return typed;
+            }
+
+            foreach (var desc in FindVisualChildren<T>(child))
+            {
+                yield return desc;
+            }
+        }
+    }
+
     private static Border FindParentCard(DependencyObject node)
     {
         var cur = VisualTreeHelper.GetParent(node);
@@ -634,9 +914,31 @@ public sealed class V120LocalFolderModeTests : IDisposable
         throw new InvalidOperationException("Parent card Border not found.");
     }
 
+    private sealed class FakeDesktopDetector : IGoogleDriveDesktopDetector
+    {
+        public bool IsInstalled { get; set; }
+        public List<MountedGoogleDriveInfo> Mounts { get; init; } = [];
+        public bool IsGoogleDriveDesktopInstalled(out string? executablePath)
+        {
+            executablePath = IsInstalled ? @"C:\Program Files\Google\Drive File Stream\99.0.0.0\GoogleDriveFS.exe" : null;
+            return IsInstalled;
+        }
+        public IReadOnlyList<MountedGoogleDriveInfo> DetectMountedGoogleDrives() => Mounts.ToList();
+        public bool TryLaunchGoogleDriveDesktop() => IsInstalled;
+    }
+
+    private sealed class FakeThemeDetector : ISystemThemeDetector
+    {
+        public bool IsDark { get; set; }
+        public event EventHandler? SystemThemeChanged;
+        public bool IsSystemDarkMode() => IsDark;
+        public void Dispose() { _ = SystemThemeChanged; }
+    }
+
     private sealed class FakeLocalDialogService : IDialogService
     {
         public Queue<string> FoldersToReturn { get; init; } = new();
+        public Dictionary<AccountRole, ResolvedFolderInfo> PickerResultsByRole { get; } = [];
         public bool ConfirmStartResult { get; set; }
         public string? LastErrorMessage { get; private set; }
 
@@ -645,6 +947,8 @@ public sealed class V120LocalFolderModeTests : IDisposable
         public void ShowWarning(string message) { }
         public OAuthClientConfig? ShowOAuthSetupDialog(OAuthClientConfig? existingConfig) => null;
         public ResolvedFolderInfo? ShowFolderPickerDialog(IGoogleDriveClient client) => null;
+        public ResolvedFolderInfo? ShowFolderPickerDialog(IGoogleDriveClient client, AccountRole role, string? initialFolderId) =>
+            PickerResultsByRole.TryGetValue(role, out var r) ? r : null;
         public bool ShowPreStartConfirmationDialog(PreStartConfirmViewModel viewModel) => ConfirmStartResult;
         public void ShowLogViewerDialog(LogViewerViewModel viewModel) { }
         public void ShowUserManualDialog(UserManualViewModel viewModel) { }

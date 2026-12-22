@@ -17,16 +17,6 @@
     <DockPanel Background="{DynamicResource AppBackgroundBrush}" SnapsToDevicePixels="True">
         <Menu DockPanel.Dock="Top">
             <MenuItem Header="{x:Static res:UiStrings.MenuView}">
-                <MenuItem Header="{x:Static res:UiStrings.MenuOperationMode}">
-                    <MenuItem Header="{x:Static res:UiStrings.MenuModeLocalFolder}"
-                              IsCheckable="True"
-                              IsChecked="{Binding IsLocalFolderMode, Mode=OneWay}"
-                              Command="{Binding SetLocalFolderModeCommand}" />
-                    <MenuItem Header="{x:Static res:UiStrings.MenuModeGoogleOAuth}"
-                              IsCheckable="True"
-                              IsChecked="{Binding IsOAuthModeEnabled, Mode=OneWay}"
-                              Command="{Binding SetOAuthModeCommand}" />
-                </MenuItem>
                 <MenuItem Header="{x:Static res:UiStrings.MenuTheme}">
                     <MenuItem Header="{x:Static res:UiStrings.MenuThemeSystem}"
                               IsCheckable="True"
@@ -58,83 +48,149 @@
                     <TextBlock Text="{Binding AppSubtitleText, Mode=OneWay}" Foreground="{DynamicResource MutedTextBrush}" Margin="0,2,0,0" />
                 </StackPanel>
 
-                <!-- 1. OAuth Configuration -->
+                <!-- 1. Desktop Drive Account Connection -->
                 <Border Style="{StaticResource CardBorderStyle}"
-                        Visibility="{Binding IsOAuthModeEnabled, Converter={StaticResource BooleanToVisibilityConverter}}">
-                    <Grid>
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="Auto" />
-                        </Grid.ColumnDefinitions>
-                        <StackPanel Grid.Column="0">
-                            <TextBlock Text="{x:Static res:UiStrings.SectionOAuthTitle}" Style="{StaticResource SectionHeaderStyle}" Margin="0,0,0,4" />
-                            <TextBlock Text="{Binding OAuthConfigStatusText}" Foreground="{DynamicResource MutedTextBrush}" />
+                        Visibility="{Binding IsLocalFolderMode, Converter={StaticResource BooleanToVisibilityConverter}}">
+                    <StackPanel>
+                        <TextBlock Text="{x:Static res:UiStrings.SectionDesktopAccountsTitle}" Style="{StaticResource SectionHeaderStyle}" Margin="0,0,0,4" />
+                        <TextBlock Text="{Binding DesktopConnectionStatusText, Mode=OneWay}" Foreground="{DynamicResource MutedTextBrush}" TextWrapping="Wrap" Margin="0,0,0,10" />
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="12" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+
+                            <!-- Source Mount Account -->
+                            <Border Grid.Column="0" Style="{StaticResource SubCardBorderStyle}">
+                                <StackPanel>
+                                    <TextBlock Text="{x:Static res:UiStrings.DesktopSourceAccountHeader}" FontWeight="SemiBold" Margin="0,0,0,6" />
+                                    <ComboBox ItemsSource="{Binding SourceMountOptions}"
+                                              SelectedItem="{Binding SelectedSourceMount, Mode=TwoWay}"
+                                              DisplayMemberPath="DisplayName"
+                                              IsEnabled="{Binding IsIdle}"
+                                              Margin="0,0,0,10" />
+                                    <WrapPanel Orientation="Horizontal">
+                                        <Button Content="{x:Static res:UiStrings.ButtonAddDriveAccount}" Command="{Binding AddGoogleDriveAccountCommand}" Style="{StaticResource PrimaryButtonStyle}" Margin="0,0,6,4" />
+                                        <Button Content="{x:Static res:UiStrings.ButtonRefreshMountedDrives}" Command="{Binding RefreshMountedDrivesCommand}" Margin="0,0,6,4" />
+                                        <Button Content="{x:Static res:UiStrings.ButtonSelectCustomMount}" Command="{Binding SelectCustomSourceMountCommand}" Margin="0,0,0,4" />
+                                    </WrapPanel>
+                                </StackPanel>
+                            </Border>
+
+                            <!-- Destination Mount Account -->
+                            <Border Grid.Column="2" Style="{StaticResource SubCardBorderStyle}">
+                                <StackPanel>
+                                    <TextBlock Text="{x:Static res:UiStrings.DesktopDestAccountHeader}" FontWeight="SemiBold" Margin="0,0,0,6" />
+                                    <ComboBox ItemsSource="{Binding DestMountOptions}"
+                                              SelectedItem="{Binding SelectedDestMount, Mode=TwoWay}"
+                                              DisplayMemberPath="DisplayName"
+                                              IsEnabled="{Binding IsIdle}"
+                                              Margin="0,0,0,10" />
+                                    <WrapPanel Orientation="Horizontal">
+                                        <Button Content="{x:Static res:UiStrings.ButtonAddDriveAccount}" Command="{Binding AddGoogleDriveAccountCommand}" Style="{StaticResource PrimaryButtonStyle}" Margin="0,0,6,4" />
+                                        <Button Content="{x:Static res:UiStrings.ButtonRefreshMountedDrives}" Command="{Binding RefreshMountedDrivesCommand}" Margin="0,0,6,4" />
+                                        <Button Content="{x:Static res:UiStrings.ButtonSelectCustomMount}" Command="{Binding SelectCustomDestMountCommand}" Margin="0,0,0,4" />
+                                    </WrapPanel>
+                                </StackPanel>
+                            </Border>
+                        </Grid>
+
+                        <Border Background="{DynamicResource WarningBgBrush}"
+                                Padding="10,6"
+                                CornerRadius="4"
+                                Margin="0,10,0,0">
+                            <Border.Style>
+                                <Style TargetType="Border">
+                                    <Setter Property="Visibility" Value="Visible" />
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding DesktopMountWarningText}" Value="">
+                                            <Setter Property="Visibility" Value="Collapsed" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </Border.Style>
+                            <TextBlock Text="{Binding DesktopMountWarningText, Mode=OneWay}" Foreground="{DynamicResource WarningTextBrush}" FontWeight="SemiBold" TextWrapping="Wrap" />
+                        </Border>
+                    </StackPanel>
+                </Border>
+
+                <!-- Legacy OAuth Cards (only visible when explicitly started with -mode=oauth) -->
+                <StackPanel Visibility="{Binding IsOAuthModeEnabled, Converter={StaticResource BooleanToVisibilityConverter}}">
+                    <Border Style="{StaticResource CardBorderStyle}">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel Grid.Column="0">
+                                <TextBlock Text="{x:Static res:UiStrings.SectionOAuthTitle}" Style="{StaticResource SectionHeaderStyle}" Margin="0,0,0,4" />
+                                <TextBlock Text="{Binding OAuthConfigStatusText}" Foreground="{DynamicResource MutedTextBrush}" />
+                            </StackPanel>
+                            <Button Grid.Column="1"
+                                    Content="{x:Static res:UiStrings.ButtonConfigureOAuth}"
+                                    Command="{Binding ConfigureOAuthCommand}"
+                                    VerticalAlignment="Center"
+                                    Margin="12,0,0,0" />
+                        </Grid>
+                    </Border>
+
+                    <Border Style="{StaticResource CardBorderStyle}">
+                        <StackPanel>
+                            <TextBlock Text="{x:Static res:UiStrings.SectionAccountsTitle}" Style="{StaticResource SectionHeaderStyle}" />
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="12" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+
+                                <!-- Source Account -->
+                                <Border Grid.Column="0" Style="{StaticResource SubCardBorderStyle}">
+                                    <StackPanel>
+                                        <TextBlock Text="{x:Static res:UiStrings.SourceAccountHeader}" FontWeight="SemiBold" Margin="0,0,0,6" />
+                                        <TextBlock Text="{Binding SourceAccountDisplay}" Margin="0,0,0,10" TextWrapping="Wrap" />
+                                        <StackPanel Orientation="Horizontal">
+                                            <Button Content="{x:Static res:UiStrings.ButtonLogin}" Command="{Binding AuthenticateSourceCommand}" Style="{StaticResource PrimaryButtonStyle}" />
+                                            <Button Content="{x:Static res:UiStrings.ButtonReauth}" Command="{Binding ReauthSourceCommand}" />
+                                            <Button Content="{x:Static res:UiStrings.ButtonDisconnect}" Command="{Binding DisconnectSourceCommand}" Style="{StaticResource DangerButtonStyle}" Margin="0" />
+                                        </StackPanel>
+                                    </StackPanel>
+                                </Border>
+
+                                <!-- Destination Account -->
+                                <Border Grid.Column="2" Style="{StaticResource SubCardBorderStyle}">
+                                    <StackPanel>
+                                        <TextBlock Text="{x:Static res:UiStrings.DestAccountHeader}" FontWeight="SemiBold" Margin="0,0,0,6" />
+                                        <TextBlock Text="{Binding DestAccountDisplay}" Margin="0,0,0,10" TextWrapping="Wrap" />
+                                        <StackPanel Orientation="Horizontal">
+                                            <Button Content="{x:Static res:UiStrings.ButtonLogin}" Command="{Binding AuthenticateDestCommand}" Style="{StaticResource PrimaryButtonStyle}" />
+                                            <Button Content="{x:Static res:UiStrings.ButtonReauth}" Command="{Binding ReauthDestCommand}" />
+                                            <Button Content="{x:Static res:UiStrings.ButtonDisconnect}" Command="{Binding DisconnectDestCommand}" Style="{StaticResource DangerButtonStyle}" Margin="0" />
+                                        </StackPanel>
+                                    </StackPanel>
+                                </Border>
+                            </Grid>
+
+                            <Border Background="{DynamicResource WarningBgBrush}"
+                                    Padding="10,6"
+                                    CornerRadius="4"
+                                    Margin="0,10,0,0">
+                                <Border.Style>
+                                    <Style TargetType="Border">
+                                        <Setter Property="Visibility" Value="Visible" />
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding AccountWarningText}" Value="">
+                                                <Setter Property="Visibility" Value="Collapsed" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </Border.Style>
+                                <TextBlock Text="{Binding AccountWarningText}" Foreground="{DynamicResource WarningTextBrush}" FontWeight="SemiBold" TextWrapping="Wrap" />
+                            </Border>
                         </StackPanel>
-                    <Button Grid.Column="1"
-                            Content="{x:Static res:UiStrings.ButtonConfigureOAuth}"
-                            Command="{Binding ConfigureOAuthCommand}"
-                            VerticalAlignment="Center"
-                            Margin="0" />
-                </Grid>
-            </Border>
-
-            <!-- 2. Accounts -->
-            <Border Style="{StaticResource CardBorderStyle}"
-                    Visibility="{Binding IsOAuthModeEnabled, Converter={StaticResource BooleanToVisibilityConverter}}">
-                <StackPanel>
-                    <TextBlock Text="{x:Static res:UiStrings.SectionAccountsTitle}" Style="{StaticResource SectionHeaderStyle}" />
-                    <Grid>
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="12" />
-                            <ColumnDefinition Width="*" />
-                        </Grid.ColumnDefinitions>
-
-                        <!-- Source Account -->
-                        <Border Grid.Column="0" Style="{StaticResource SubCardBorderStyle}">
-                            <StackPanel>
-                                <TextBlock Text="{x:Static res:UiStrings.SourceAccountHeader}" FontWeight="SemiBold" Margin="0,0,0,6" />
-                                <TextBlock Text="{Binding SourceAccountDisplay}" Margin="0,0,0,10" TextWrapping="Wrap" />
-                                <StackPanel Orientation="Horizontal">
-                                    <Button Content="{x:Static res:UiStrings.ButtonLogin}" Command="{Binding AuthenticateSourceCommand}" Style="{StaticResource PrimaryButtonStyle}" />
-                                    <Button Content="{x:Static res:UiStrings.ButtonReauth}" Command="{Binding ReauthSourceCommand}" />
-                                    <Button Content="{x:Static res:UiStrings.ButtonDisconnect}" Command="{Binding DisconnectSourceCommand}" Style="{StaticResource DangerButtonStyle}" Margin="0" />
-                                </StackPanel>
-                            </StackPanel>
-                        </Border>
-
-                        <!-- Destination Account -->
-                        <Border Grid.Column="2" Style="{StaticResource SubCardBorderStyle}">
-                            <StackPanel>
-                                <TextBlock Text="{x:Static res:UiStrings.DestAccountHeader}" FontWeight="SemiBold" Margin="0,0,0,6" />
-                                <TextBlock Text="{Binding DestAccountDisplay}" Margin="0,0,0,10" TextWrapping="Wrap" />
-                                <StackPanel Orientation="Horizontal">
-                                    <Button Content="{x:Static res:UiStrings.ButtonLogin}" Command="{Binding AuthenticateDestCommand}" Style="{StaticResource PrimaryButtonStyle}" />
-                                    <Button Content="{x:Static res:UiStrings.ButtonReauth}" Command="{Binding ReauthDestCommand}" />
-                                    <Button Content="{x:Static res:UiStrings.ButtonDisconnect}" Command="{Binding DisconnectDestCommand}" Style="{StaticResource DangerButtonStyle}" Margin="0" />
-                                </StackPanel>
-                            </StackPanel>
-                        </Border>
-                    </Grid>
-
-                    <Border Background="{DynamicResource WarningBgBrush}"
-                            Padding="10,6"
-                            CornerRadius="4"
-                            Margin="0,10,0,0">
-                        <Border.Style>
-                            <Style TargetType="Border">
-                                <Setter Property="Visibility" Value="Visible" />
-                                <Style.Triggers>
-                                    <DataTrigger Binding="{Binding AccountWarningText}" Value="">
-                                        <Setter Property="Visibility" Value="Collapsed" />
-                                    </DataTrigger>
-                                </Style.Triggers>
-                            </Style>
-                        </Border.Style>
-                        <TextBlock Text="{Binding AccountWarningText}" Foreground="{DynamicResource WarningTextBrush}" FontWeight="SemiBold" TextWrapping="Wrap" />
                     </Border>
                 </StackPanel>
-            </Border>
 
             <!-- 3. Folder Selection -->
             <Border Style="{StaticResource CardBorderStyle}">

@@ -11,6 +11,7 @@ using DriveCopy.Core.Auth;
 using DriveCopy.Core.Diagnostics;
 using DriveCopy.Core.Drive;
 using DriveCopy.Core.Persistence;
+using DriveCopy.Core.Resources;
 using DriveCopy.Core.Scanning;
 using DriveCopy.Core.Security;
 using DriveCopy.Core.Storage;
@@ -85,12 +86,19 @@ public sealed class MainViewModel : ViewModelBase
     private readonly IThemeService _themeService;
     private readonly IAppInfoProvider _appInfoProvider;
     private readonly IAppSettingsService _settingsService;
+    private readonly IGoogleDriveDesktopDetector _desktopDetector;
     private readonly CrashLogService? _crashLogger;
     private readonly Dispatcher? _uiDispatcher;
 
     private OAuthClientConfig? _clientConfig;
     private DriveAboutInfo? _sourceAbout;
     private DriveAboutInfo? _destAbout;
+    private MountedGoogleDriveInfo? _selectedSourceMount;
+    private MountedGoogleDriveInfo? _selectedDestMount;
+    private bool _isDesktopDriveInstalled;
+    private int _detectedMountCount;
+    private string _desktopConnectionStatusText = string.Empty;
+    private bool _suppressMountSideEffects;
     private ResolvedFolderInfo? _resolvedSourceFolder;
     private ResolvedFolderInfo? _resolvedDestFolder;
     private ScanSummary? _lastScanSummary;
@@ -183,7 +191,8 @@ public sealed class MainViewModel : ViewModelBase
         CrashLogService? crashLogger = null,
         string? defaultTempFolderPath = null,
         IAppSettingsService? settingsService = null,
-        TransferBackendMode? backendModeOverride = null)
+        TransferBackendMode? backendModeOverride = null,
+        IGoogleDriveDesktopDetector? desktopDetector = null)
         : this(
             secretStore ?? new DpapiSecretStore(),
             new WpfDialogService(),
@@ -195,7 +204,8 @@ public sealed class MainViewModel : ViewModelBase
             crashLogger,
             defaultTempFolderPath,
             settingsService ?? new AppSettingsService(),
-            backendModeOverride)
+            backendModeOverride,
+            desktopDetector ?? new GoogleDriveDesktopDetector())
     {
     }
 
@@ -210,7 +220,8 @@ public sealed class MainViewModel : ViewModelBase
         CrashLogService? crashLogger,
         string? defaultTempFolderPath,
         IAppSettingsService? settingsService,
-        TransferBackendMode? backendModeOverride)
+        TransferBackendMode? backendModeOverride,
+        IGoogleDriveDesktopDetector desktopDetector)
         : this(
             secretStore,
             new GoogleOAuthService(secretStore),
@@ -225,7 +236,11 @@ public sealed class MainViewModel : ViewModelBase
             uiDispatcher: null,
             defaultTempFolderPath: defaultTempFolderPath,
             settingsService: settingsService,
-            backendMode: backendModeOverride ?? (settingsService ?? new AppSettingsService()).Load().BackendMode)
+            backendMode: ResolveStartupBackendMode(
+                settingsService ?? new AppSettingsService(),
+                desktopDetector,
+                backendModeOverride),
+            desktopDetector: desktopDetector)
     {
     }
 
@@ -243,7 +258,8 @@ public sealed class MainViewModel : ViewModelBase
         Dispatcher? uiDispatcher = null,
         string? defaultTempFolderPath = null,
         IAppSettingsService? settingsService = null,
-        TransferBackendMode backendMode = TransferBackendMode.GoogleDriveOAuth)
+        TransferBackendMode backendMode = TransferBackendMode.GoogleDriveOAuth,
+        IGoogleDriveDesktopDetector? desktopDetector = null)
     {
         _secretStore = secretStore ?? throw new ArgumentNullException(nameof(secretStore));
         _oauthService = oauthService ?? throw new ArgumentNullException(nameof(oauthService));
@@ -254,6 +270,7 @@ public sealed class MainViewModel : ViewModelBase
         _repository = repository ?? new SqliteJobRepository();
         _treeScanner = new DriveTreeScanner(_folderResolver);
         _settingsService = settingsService ?? new InMemoryAppSettingsService();
+        _desktopDetector = desktopDetector ?? new GoogleDriveDesktopDetector();
         _themeService = themeService ?? new ThemeService(_settingsService, new WindowsSystemThemeDetector());
         _appInfoProvider = appInfoProvider ?? new AppInfoProvider();
         _crashLogger = crashLogger;
@@ -340,14 +357,148 @@ public sealed class MainViewModel : ViewModelBase
         SetDarkThemeCommand = new RelayCommand(() => _themeService.SetThemeMode(AppThemeMode.Dark));
         SetLocalFolderModeCommand = new RelayCommand(() => SwitchBackendMode(TransferBackendMode.LocalFolder), () => !IsBusy);
         SetOAuthModeCommand = new RelayCommand(() => SwitchBackendMode(TransferBackendMode.GoogleDriveOAuth), () => !IsBusy);
+        AddGoogleDriveAccountCommand = new RelayCommand(AddGoogleDriveAccount, () => !IsBusy);
+        RefreshMountedDrivesCommand = new RelayCommand(() => RefreshMountedDrives(preserveCustomMounts: true), () => !IsBusy);
+        SelectCustomSourceMountCommand = new RelayCommand(() => SelectCustomMount(AccountRole.Source), () => !IsBusy);
+        SelectCustomDestMountCommand = new RelayCommand(() => SelectCustomMount(AccountRole.Destination), () => !IsBusy);
         OpenUserManualCommand = new RelayCommand(OpenUserManual);
         OpenAboutCommand = new RelayCommand(OpenAbout);
+
+        _suppressSettingsSave = true;
+        try
+        {
+            RefreshMountedDrives(preserveCustomMounts: false);
+        }
+        finally
+        {
+            _suppressSettingsSave = false;
+        }
 
         RefreshQuotaMetrics();
     }
 
+    private static TransferBackendMode ResolveStartupBackendMode(
+        IAppSettingsService settingsService,
+        IGoogleDriveDesktopDetector desktopDetector,
+        TransferBackendMode? backendModeOverride)
+    {
+        return backendModeOverride ?? TransferBackendMode.LocalFolder;
+    }
+
     public IReadOnlyList<EnumOption<OversizeFilePolicy>> OversizePolicyOptions { get; }
     public IReadOnlyList<EnumOption<DestinationConflictPolicy>> ConflictPolicyOptions { get; }
+
+    public ObservableCollection<MountedGoogleDriveInfo> SourceMountOptions { get; } = [];
+    public ObservableCollection<MountedGoogleDriveInfo> DestMountOptions { get; } = [];
+
+    public MountedGoogleDriveInfo? SelectedSourceMount
+    {
+        get => _selectedSourceMount;
+        set
+        {
+            if (!EqualityComparer<MountedGoogleDriveInfo?>.Default.Equals(_selectedSourceMount, value))
+            {
+                _selectedSourceMount = value;
+                OnPropertyChanged();
+                if (!_suppressMountSideEffects)
+                {
+                    if (!_suppressSettingsSave)
+                    {
+                        SaveUpdatedSettings(s => s with
+                        {
+                            LastLocalSourceMountPath = value?.MyDriveRootPath,
+                            LastFolderUpdatedAtUtc = DateTimeOffset.UtcNow
+                        });
+                    }
+
+                    if (_resolvedSourceFolder is not null &&
+                        (value is null || !IsLocalSubOrEqual(_resolvedSourceFolder.Id, value.MyDriveRootPath)))
+                    {
+                        _resolvedSourceFolder = null;
+                        _sourceFolderInput = string.Empty;
+                        OnPropertyChanged(nameof(SourceFolderInput));
+                        OnPropertyChanged(nameof(SourceFolderResolvedName));
+                        OnPropertyChanged(nameof(SourceFolderResolvedPath));
+                        InvalidateScanSummary();
+                    }
+                }
+
+                OnPropertyChanged(nameof(DesktopMountWarningText));
+                RaiseAllCommandCanExecute();
+            }
+        }
+    }
+
+    public MountedGoogleDriveInfo? SelectedDestMount
+    {
+        get => _selectedDestMount;
+        set
+        {
+            if (!EqualityComparer<MountedGoogleDriveInfo?>.Default.Equals(_selectedDestMount, value))
+            {
+                _selectedDestMount = value;
+                OnPropertyChanged();
+                if (!_suppressMountSideEffects)
+                {
+                    if (!_suppressSettingsSave)
+                    {
+                        SaveUpdatedSettings(s => s with
+                        {
+                            LastLocalDestMountPath = value?.MyDriveRootPath,
+                            LastFolderUpdatedAtUtc = DateTimeOffset.UtcNow
+                        });
+                    }
+
+                    if (_resolvedDestFolder is not null &&
+                        (value is null || !IsLocalSubOrEqual(_resolvedDestFolder.Id, value.MyDriveRootPath)))
+                    {
+                        _resolvedDestFolder = null;
+                        _destFolderInput = string.Empty;
+                        OnPropertyChanged(nameof(DestFolderInput));
+                        OnPropertyChanged(nameof(DestFolderResolvedName));
+                        OnPropertyChanged(nameof(DestFolderResolvedPath));
+                        InvalidateScanSummary();
+                    }
+                }
+
+                OnPropertyChanged(nameof(DesktopMountWarningText));
+                RaiseAllCommandCanExecute();
+            }
+        }
+    }
+
+    public bool IsDesktopDriveAvailable => _isDesktopDriveInstalled || _detectedMountCount > 0;
+
+    public string DesktopConnectionStatusText
+    {
+        get => _desktopConnectionStatusText;
+        private set => SetProperty(ref _desktopConnectionStatusText, value);
+    }
+
+    public string DesktopMountWarningText
+    {
+        get
+        {
+            if (!IsLocalFolderMode)
+            {
+                return string.Empty;
+            }
+
+            if (SelectedSourceMount is not null &&
+                SelectedDestMount is not null &&
+                AreSameLocalPaths(SelectedSourceMount.MyDriveRootPath, SelectedDestMount.MyDriveRootPath))
+            {
+                return UiStrings.Format(UiStrings.DesktopWarningSameMountFormat, SelectedSourceMount.MyDriveRootPath);
+            }
+
+            if (_detectedMountCount == 1 && SelectedDestMount is null && SelectedSourceMount is not null)
+            {
+                return UiStrings.Format(UiStrings.DesktopWarningSingleDriveFormat, SelectedSourceMount.DisplayName);
+            }
+
+            return string.Empty;
+        }
+    }
 
     public string OAuthConfigStatusText =>
         _clientConfig is null ? UiStrings.OAuthNotConfiguredLabel : UiStrings.OAuthConfiguredLabel;
@@ -356,14 +507,14 @@ public sealed class MainViewModel : ViewModelBase
     public bool IsLocalFolderMode => _backendMode == TransferBackendMode.LocalFolder;
     public bool IsOAuthModeEnabled => _backendMode == TransferBackendMode.GoogleDriveOAuth;
 
-    public string AppSubtitleText => IsLocalFolderMode ? UiStrings.AppSubtitleLocalMode : UiStrings.AppSubtitle;
-    public string SectionFoldersHeaderText => IsLocalFolderMode ? UiStrings.SectionLocalFoldersTitle : UiStrings.SectionFoldersTitle;
-    public string SourceFolderLabelText => IsLocalFolderMode ? UiStrings.LabelLocalSourceFolder : UiStrings.LabelSourceFolder;
-    public string DestFolderLabelText => IsLocalFolderMode ? UiStrings.LabelLocalDestFolder : UiStrings.LabelDestFolder;
-    public string BrowseFolderButtonText => IsLocalFolderMode ? UiStrings.ButtonBrowseLocalFolder : UiStrings.ButtonBrowseFolder;
+    public string AppSubtitleText => UiStrings.AppSubtitle;
+    public string SectionFoldersHeaderText => UiStrings.SectionFoldersTitle;
+    public string SourceFolderLabelText => UiStrings.LabelSourceFolder;
+    public string DestFolderLabelText => UiStrings.LabelDestFolder;
+    public string BrowseFolderButtonText => UiStrings.ButtonBrowseFolder;
 
-    private bool IsSourceReady => IsLocalFolderMode || IsSourceAuthenticated;
-    private bool IsDestReady => IsLocalFolderMode || IsDestAuthenticated;
+    private bool IsSourceReady => IsLocalFolderMode ? SelectedSourceMount is not null : IsSourceAuthenticated;
+    private bool IsDestReady => IsLocalFolderMode ? SelectedDestMount is not null : IsDestAuthenticated;
 
     public bool IsSourceAuthenticated => _sourceAbout is not null;
     public bool IsDestAuthenticated => _destAbout is not null;
@@ -920,6 +1071,10 @@ public sealed class MainViewModel : ViewModelBase
     public ICommand SetDarkThemeCommand { get; }
     public ICommand SetLocalFolderModeCommand { get; }
     public ICommand SetOAuthModeCommand { get; }
+    public ICommand AddGoogleDriveAccountCommand { get; }
+    public ICommand RefreshMountedDrivesCommand { get; }
+    public ICommand SelectCustomSourceMountCommand { get; }
+    public ICommand SelectCustomDestMountCommand { get; }
     public ICommand OpenUserManualCommand { get; }
     public ICommand OpenAboutCommand { get; }
 
@@ -939,6 +1094,11 @@ public sealed class MainViewModel : ViewModelBase
             _suppressSettingsSave = true;
             try
             {
+                if (IsLocalFolderMode)
+                {
+                    RefreshMountedDrives(preserveCustomMounts: true);
+                }
+
                 await LoadPersistedJobStateAsync().ConfigureAwait(true);
                 RestoreLastConfiguredFoldersFromSettings();
             }
@@ -1102,8 +1262,18 @@ public sealed class MainViewModel : ViewModelBase
         {
             if (IsLocalFolderMode)
             {
+                var mount = role == AccountRole.Source ? SelectedSourceMount : SelectedDestMount;
                 var localClient = CreateDriveClient(role);
                 var localResolved = await _folderResolver.ResolveFolderAsync(localClient, input).ConfigureAwait(true);
+
+                if (role == AccountRole.Source &&
+                    (mount is null || !mount.IsCustomFolder) &&
+                    await IsRootFolderAsync(localClient, localResolved).ConfigureAwait(true))
+                {
+                    _dialogService.ShowError(UiStrings.ErrorSourceCannotSelectRoot);
+                    return;
+                }
+
                 ApplyResolvedFolder(role, localResolved);
                 return;
             }
@@ -1151,7 +1321,7 @@ public sealed class MainViewModel : ViewModelBase
         try
         {
             var rootMeta = await client.GetFileMetadataAsync("root").ConfigureAwait(true);
-            return string.Equals(resolved.Id, rootMeta.Id, StringComparison.Ordinal);
+            return string.Equals(resolved.Id, rootMeta.Id, StringComparison.OrdinalIgnoreCase);
         }
         catch
         {
@@ -1159,28 +1329,11 @@ public sealed class MainViewModel : ViewModelBase
         }
     }
 
-    private async Task BrowseFolderAsync(AccountRole role)
+    private Task BrowseFolderAsync(AccountRole role)
     {
         try
         {
             var client = CreateDriveClient(role);
-            if (IsLocalFolderMode)
-            {
-                var currentPath = role == AccountRole.Source
-                    ? (_resolvedSourceFolder?.Id ?? SourceFolderInput)
-                    : (_resolvedDestFolder?.Id ?? DestFolderInput);
-                var title = role == AccountRole.Source
-                    ? UiStrings.DialogSelectLocalSourceFolderTitle
-                    : UiStrings.DialogSelectLocalDestFolderTitle;
-                var selectedPath = _dialogService.SelectLocalFolder(currentPath, title);
-                if (!string.IsNullOrWhiteSpace(selectedPath))
-                {
-                    var localResolved = await _folderResolver.ResolveFolderAsync(client, selectedPath).ConfigureAwait(true);
-                    ApplyResolvedFolder(role, localResolved);
-                }
-                return;
-            }
-
             var initialFolderId = role == AccountRole.Source ? _resolvedSourceFolder?.Id : _resolvedDestFolder?.Id;
             var resolved = _dialogService.ShowFolderPickerDialog(client, role, initialFolderId);
             if (resolved is not null)
@@ -1192,6 +1345,8 @@ public sealed class MainViewModel : ViewModelBase
         {
             _dialogService.ShowError(SecretRedactor.RedactException(ex));
         }
+
+        return Task.CompletedTask;
     }
 
     private async Task<bool> TryAutoResolveLocalFolderIfNeededAsync(AccountRole role, bool invalidateScanIfChanged = true)
@@ -1215,8 +1370,18 @@ public sealed class MainViewModel : ViewModelBase
 
         try
         {
+            var mount = role == AccountRole.Source ? SelectedSourceMount : SelectedDestMount;
             var client = CreateDriveClient(role);
             var resolved = await _folderResolver.ResolveFolderAsync(client, input).ConfigureAwait(true);
+
+            if (role == AccountRole.Source &&
+                (mount is null || !mount.IsCustomFolder) &&
+                await IsRootFolderAsync(client, resolved).ConfigureAwait(true))
+            {
+                _dialogService.ShowError(UiStrings.ErrorSourceCannotSelectRoot);
+                return false;
+            }
+
             ApplyResolvedFolder(role, resolved, invalidateScanIfChanged);
             return true;
         }
@@ -1385,8 +1550,12 @@ public sealed class MainViewModel : ViewModelBase
         var preEstimate = TransferDurationEstimator.EstimatePreTransfer(_lastScanSummary, stats, dlParallelism, ulParallelism, verParallelism);
         _lastPreTransferEstimate = preEstimate;
 
-        var srcAccountLabel = IsLocalFolderMode ? UiStrings.LocalSourceAccountLabel : SourceAccountDisplay;
-        var dstAccountLabel = IsLocalFolderMode ? UiStrings.LocalDestAccountLabel : DestAccountDisplay;
+        var srcAccountLabel = IsLocalFolderMode
+            ? (SelectedSourceMount?.DisplayName ?? UiStrings.LocalSourceAccountLabel)
+            : SourceAccountDisplay;
+        var dstAccountLabel = IsLocalFolderMode
+            ? (SelectedDestMount?.DisplayName ?? UiStrings.LocalDestAccountLabel)
+            : DestAccountDisplay;
 
         var confirmVm = new PreStartConfirmViewModel(
             srcAccountLabel,
@@ -2499,13 +2668,15 @@ public sealed class MainViewModel : ViewModelBase
 
         if (IsLocalFolderMode)
         {
-            if (!string.IsNullOrWhiteSpace(s.LastLocalSourceFolderPath) && Directory.Exists(s.LastLocalSourceFolderPath))
+            if (!string.IsNullOrWhiteSpace(s.LastLocalSourceFolderPath) &&
+                Directory.Exists(s.LastLocalSourceFolderPath) &&
+                (SelectedSourceMount is null || IsLocalSubOrEqual(s.LastLocalSourceFolderPath, SelectedSourceMount.MyDriveRootPath)))
             {
-                var srcName = GetLocalDisplayName(s.LastLocalSourceFolderPath);
+                var (srcName, srcFullPath) = BuildLocalDisplayNameAndPath(s.LastLocalSourceFolderPath, SelectedSourceMount);
                 _resolvedSourceFolder = new ResolvedFolderInfo(
                     s.LastLocalSourceFolderPath,
                     srcName,
-                    s.LastLocalSourceFolderPath,
+                    srcFullPath,
                     new DriveFileMetadata { Id = s.LastLocalSourceFolderPath, Name = srcName, MimeType = DriveFileMetadata.FolderMimeType });
                 _sourceFolderInput = s.LastLocalSourceFolderPath;
                 OnPropertyChanged(nameof(SourceFolderInput));
@@ -2518,13 +2689,15 @@ public sealed class MainViewModel : ViewModelBase
                 }
             }
 
-            if (!string.IsNullOrWhiteSpace(s.LastLocalDestFolderPath) && Directory.Exists(s.LastLocalDestFolderPath))
+            if (!string.IsNullOrWhiteSpace(s.LastLocalDestFolderPath) &&
+                Directory.Exists(s.LastLocalDestFolderPath) &&
+                (SelectedDestMount is null || IsLocalSubOrEqual(s.LastLocalDestFolderPath, SelectedDestMount.MyDriveRootPath)))
             {
-                var dstName = GetLocalDisplayName(s.LastLocalDestFolderPath);
+                var (dstName, dstFullPath) = BuildLocalDisplayNameAndPath(s.LastLocalDestFolderPath, SelectedDestMount);
                 _resolvedDestFolder = new ResolvedFolderInfo(
                     s.LastLocalDestFolderPath,
                     dstName,
-                    s.LastLocalDestFolderPath,
+                    dstFullPath,
                     new DriveFileMetadata { Id = s.LastLocalDestFolderPath, Name = dstName, MimeType = DriveFileMetadata.FolderMimeType });
                 _destFolderInput = s.LastLocalDestFolderPath;
                 OnPropertyChanged(nameof(DestFolderInput));
@@ -2939,10 +3112,18 @@ public sealed class MainViewModel : ViewModelBase
         CurrentRelativePath = UiStrings.ValueUnprocessed;
     }
 
-    private IGoogleDriveClient CreateDriveClient(AccountRole role) =>
-        IsLocalFolderMode
-            ? new LocalFileSystemDriveClient(cacheReadHashes: role == AccountRole.Source)
-            : new GoogleDriveApiClient(role, _oauthService, _driveHttpClient, _driveEndpoints, _clientConfig);
+    private IGoogleDriveClient CreateDriveClient(AccountRole role)
+    {
+        if (IsLocalFolderMode)
+        {
+            var mount = role == AccountRole.Source ? SelectedSourceMount : SelectedDestMount;
+            return new LocalFileSystemDriveClient(
+                cacheReadHashes: role == AccountRole.Source,
+                rootDirectoryPath: mount?.MyDriveRootPath);
+        }
+
+        return new GoogleDriveApiClient(role, _oauthService, _driveHttpClient, _driveEndpoints, _clientConfig);
+    }
 
     private void SwitchBackendMode(TransferBackendMode targetMode)
     {
@@ -2952,7 +3133,11 @@ public sealed class MainViewModel : ViewModelBase
         }
 
         _backendMode = targetMode;
-        SaveUpdatedSettings(s => s with { BackendMode = targetMode });
+        SaveUpdatedSettings(s => s with
+        {
+            BackendMode = targetMode,
+            HasExplicitBackendModePreference = true
+        });
 
         var prevSuppress = _suppressSettingsSave;
         _suppressSettingsSave = true;
@@ -2970,6 +3155,11 @@ public sealed class MainViewModel : ViewModelBase
             OnPropertyChanged(nameof(DestFolderResolvedPath));
 
             InvalidateScanSummary();
+            if (targetMode == TransferBackendMode.LocalFolder)
+            {
+                RefreshMountedDrives(preserveCustomMounts: true);
+            }
+
             RestoreLastConfiguredFoldersFromSettings();
         }
         finally
@@ -2985,6 +3175,7 @@ public sealed class MainViewModel : ViewModelBase
         OnPropertyChanged(nameof(SourceFolderLabelText));
         OnPropertyChanged(nameof(DestFolderLabelText));
         OnPropertyChanged(nameof(BrowseFolderButtonText));
+        OnPropertyChanged(nameof(DesktopMountWarningText));
         RaiseAllCommandCanExecute();
 
         if (targetMode == TransferBackendMode.GoogleDriveOAuth)
@@ -2992,6 +3183,194 @@ public sealed class MainViewModel : ViewModelBase
             _ = RefreshOAuthStateSafeAsync();
         }
     }
+
+    private void RefreshMountedDrives(bool preserveCustomMounts)
+    {
+        _isDesktopDriveInstalled = _desktopDetector.IsGoogleDriveDesktopInstalled(out _);
+        var detected = _desktopDetector.DetectMountedGoogleDrives();
+        _detectedMountCount = detected.Count;
+
+        var customSource = preserveCustomMounts
+            ? SourceMountOptions.Where(m => m.IsCustomFolder && Directory.Exists(m.MyDriveRootPath)).ToList()
+            : [];
+        var customDest = preserveCustomMounts
+            ? DestMountOptions.Where(m => m.IsCustomFolder && Directory.Exists(m.MyDriveRootPath)).ToList()
+            : [];
+
+        var settings = _settingsService.Load();
+        if (!preserveCustomMounts)
+        {
+            if (!string.IsNullOrWhiteSpace(settings.LastLocalSourceMountPath) &&
+                Directory.Exists(settings.LastLocalSourceMountPath) &&
+                !detected.Any(d => AreSameLocalPaths(d.MyDriveRootPath, settings.LastLocalSourceMountPath)))
+            {
+                customSource.Add(GoogleDriveDesktopDetector.CreateCustomFolderMount(settings.LastLocalSourceMountPath));
+            }
+
+            if (!string.IsNullOrWhiteSpace(settings.LastLocalDestMountPath) &&
+                Directory.Exists(settings.LastLocalDestMountPath) &&
+                !detected.Any(d => AreSameLocalPaths(d.MyDriveRootPath, settings.LastLocalDestMountPath)))
+            {
+                customDest.Add(GoogleDriveDesktopDetector.CreateCustomFolderMount(settings.LastLocalDestMountPath));
+            }
+        }
+
+        var prevSourcePath = _selectedSourceMount?.MyDriveRootPath;
+        var prevDestPath = _selectedDestMount?.MyDriveRootPath;
+
+        _suppressMountSideEffects = true;
+        try
+        {
+            RebuildMountOptions(SourceMountOptions, detected, customSource);
+            RebuildMountOptions(DestMountOptions, detected, customDest);
+
+            MountedGoogleDriveInfo? nextSource = null;
+            if (!string.IsNullOrWhiteSpace(prevSourcePath))
+            {
+                nextSource = SourceMountOptions.FirstOrDefault(m => AreSameLocalPaths(m.MyDriveRootPath, prevSourcePath));
+            }
+            if (nextSource is null && !string.IsNullOrWhiteSpace(settings.LastLocalSourceMountPath))
+            {
+                nextSource = SourceMountOptions.FirstOrDefault(m => AreSameLocalPaths(m.MyDriveRootPath, settings.LastLocalSourceMountPath));
+            }
+            if (nextSource is null && SourceMountOptions.Count >= 1)
+            {
+                nextSource = SourceMountOptions[0];
+            }
+
+            MountedGoogleDriveInfo? nextDest = null;
+            if (!string.IsNullOrWhiteSpace(prevDestPath))
+            {
+                nextDest = DestMountOptions.FirstOrDefault(m => AreSameLocalPaths(m.MyDriveRootPath, prevDestPath));
+            }
+            if (nextDest is null && !string.IsNullOrWhiteSpace(settings.LastLocalDestMountPath))
+            {
+                nextDest = DestMountOptions.FirstOrDefault(m => AreSameLocalPaths(m.MyDriveRootPath, settings.LastLocalDestMountPath));
+            }
+            if (nextDest is null && detected.Count >= 2)
+            {
+                nextDest = DestMountOptions.FirstOrDefault(m =>
+                    nextSource is null || !AreSameLocalPaths(m.MyDriveRootPath, nextSource.MyDriveRootPath))
+                    ?? DestMountOptions[1];
+            }
+
+            SelectedSourceMount = nextSource;
+            SelectedDestMount = nextDest;
+        }
+        finally
+        {
+            _suppressMountSideEffects = false;
+        }
+
+        if (_detectedMountCount >= 2)
+        {
+            DesktopConnectionStatusText = UiStrings.Format(UiStrings.DesktopStatusTwoOrMoreFormat, _detectedMountCount);
+        }
+        else if (_detectedMountCount == 1)
+        {
+            DesktopConnectionStatusText = UiStrings.DesktopStatusSingleDrive;
+        }
+        else if (_isDesktopDriveInstalled)
+        {
+            DesktopConnectionStatusText = UiStrings.DesktopStatusInstalledNoDrives;
+        }
+        else
+        {
+            DesktopConnectionStatusText = UiStrings.DesktopStatusNotInstalledFallback;
+        }
+
+        OnPropertyChanged(nameof(IsDesktopDriveAvailable));
+        OnPropertyChanged(nameof(DesktopMountWarningText));
+        RaiseAllCommandCanExecute();
+    }
+
+    private static void RebuildMountOptions(
+        ObservableCollection<MountedGoogleDriveInfo> target,
+        IReadOnlyList<MountedGoogleDriveInfo> detected,
+        List<MountedGoogleDriveInfo> customMounts)
+    {
+        target.Clear();
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var item in detected)
+        {
+            if (seen.Add(TrimTrailingSeparatorExceptRoot(item.MyDriveRootPath)))
+            {
+                target.Add(item);
+            }
+        }
+
+        foreach (var custom in customMounts)
+        {
+            if (seen.Add(TrimTrailingSeparatorExceptRoot(custom.MyDriveRootPath)))
+            {
+                target.Add(custom);
+            }
+        }
+    }
+
+    private void AddGoogleDriveAccount()
+    {
+        var launched = _desktopDetector.TryLaunchGoogleDriveDesktop();
+        _dialogService.ShowInfo(
+            launched
+                ? UiStrings.DesktopAddAccountGuideInstalled
+                : UiStrings.DesktopAddAccountGuideNotInstalled);
+        RefreshMountedDrives(preserveCustomMounts: true);
+    }
+
+    private void SelectCustomMount(AccountRole role)
+    {
+        var currentMount = role == AccountRole.Source ? SelectedSourceMount : SelectedDestMount;
+        var title = role == AccountRole.Source
+            ? UiStrings.DialogSelectCustomMountSourceTitle
+            : UiStrings.DialogSelectCustomMountDestTitle;
+        var selectedPath = _dialogService.SelectLocalFolder(currentMount?.MyDriveRootPath, title);
+        if (string.IsNullOrWhiteSpace(selectedPath) || !Directory.Exists(selectedPath))
+        {
+            return;
+        }
+
+        var customMount = GoogleDriveDesktopDetector.CreateCustomFolderMount(selectedPath);
+        var options = role == AccountRole.Source ? SourceMountOptions : DestMountOptions;
+        var existing = options.FirstOrDefault(m => AreSameLocalPaths(m.MyDriveRootPath, customMount.MyDriveRootPath));
+        if (existing is null)
+        {
+            options.Add(customMount);
+            existing = customMount;
+        }
+
+        if (role == AccountRole.Source)
+        {
+            SelectedSourceMount = existing;
+        }
+        else
+        {
+            SelectedDestMount = existing;
+        }
+    }
+
+    private static (string Name, string FullPath) BuildLocalDisplayNameAndPath(string folderPath, MountedGoogleDriveInfo? mount)
+    {
+        if (mount is not null && !mount.IsCustomFolder && IsLocalSubOrEqual(folderPath, mount.MyDriveRootPath))
+        {
+            if (AreSameLocalPaths(folderPath, mount.MyDriveRootPath))
+            {
+                return (CoreStrings.MyDriveRootName, CoreStrings.MyDriveRootName);
+            }
+
+            var relSegments = Path.GetRelativePath(mount.MyDriveRootPath, folderPath)
+                .Split([Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar], StringSplitOptions.RemoveEmptyEntries);
+            var name = relSegments.Length > 0 ? relSegments[^1] : GetLocalDisplayName(folderPath);
+            var fullPath = string.Join(" / ", new[] { CoreStrings.MyDriveRootName }.Concat(relSegments));
+            return (name, fullPath);
+        }
+
+        var fallbackName = GetLocalDisplayName(folderPath);
+        return (fallbackName, folderPath);
+    }
+
+    private static bool IsLocalSubOrEqual(string candidatePath, string rootPath) =>
+        AreSameLocalPaths(candidatePath, rootPath) || IsLocalSubPathOf(candidatePath, rootPath);
 
     private async Task RefreshOAuthStateSafeAsync()
     {
@@ -3143,5 +3522,9 @@ public sealed class MainViewModel : ViewModelBase
         ((AsyncRelayCommand)CompareDrivesCommand).RaiseCanExecuteChanged();
         ((RelayCommand)SetLocalFolderModeCommand).RaiseCanExecuteChanged();
         ((RelayCommand)SetOAuthModeCommand).RaiseCanExecuteChanged();
+        ((RelayCommand)AddGoogleDriveAccountCommand).RaiseCanExecuteChanged();
+        ((RelayCommand)RefreshMountedDrivesCommand).RaiseCanExecuteChanged();
+        ((RelayCommand)SelectCustomSourceMountCommand).RaiseCanExecuteChanged();
+        ((RelayCommand)SelectCustomDestMountCommand).RaiseCanExecuteChanged();
     }
 }

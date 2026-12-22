@@ -12,6 +12,7 @@ namespace DriveCopy.Core.Drive;
 
 public interface ILocalPathDriveClient
 {
+    string? RootDirectoryPath { get; }
     string NormalizeFolderPath(string? pathOrInput);
 }
 
@@ -129,15 +130,22 @@ public sealed partial class LocalFileSystemDriveClient : IGoogleDriveClient, ILo
     private static readonly HashSet<char> s_invalidFileNameChars = [.. Path.GetInvalidFileNameChars(), '/', '\\'];
 
     private readonly bool _cacheReadHashes;
+    private readonly string? _rootDirectoryPath;
     private readonly ConcurrentDictionary<string, CachedHashEntry> _readHashCache = new(StringComparer.OrdinalIgnoreCase);
     private readonly ConcurrentDictionary<string, ConcurrentDictionary<string, CreatedItemRecord>> _createdItemsByParent =
         new(StringComparer.OrdinalIgnoreCase);
     private readonly ConcurrentDictionary<string, LocalUploadSession> _uploadSessions = new(StringComparer.Ordinal);
 
-    public LocalFileSystemDriveClient(bool cacheReadHashes = false)
+    public LocalFileSystemDriveClient(bool cacheReadHashes = false, string? rootDirectoryPath = null)
     {
         _cacheReadHashes = cacheReadHashes;
+        if (!string.IsNullOrWhiteSpace(rootDirectoryPath))
+        {
+            _rootDirectoryPath = NormalizeAbsolutePathCore(rootDirectoryPath, rootDirectoryPath);
+        }
     }
+
+    public string? RootDirectoryPath => _rootDirectoryPath;
 
     public string NormalizeFolderPath(string? pathOrInput)
     {
@@ -146,15 +154,16 @@ public sealed partial class LocalFileSystemDriveClient : IGoogleDriveClient, ILo
             throw new ArgumentException(CoreStrings.FolderInvalidInput, nameof(pathOrInput));
         }
 
-        var trimmed = pathOrInput.Trim();
-        while (trimmed.Length >= 2 && trimmed[0] == '"' && trimmed[^1] == '"')
-        {
-            trimmed = trimmed[1..^1].Trim();
-        }
-
+        var trimmed = TrimQuotes(pathOrInput);
         if (string.IsNullOrWhiteSpace(trimmed))
         {
             throw new ArgumentException(CoreStrings.FolderInvalidInput, nameof(pathOrInput));
+        }
+
+        if (trimmed.StartsWith("http://", StringComparison.OrdinalIgnoreCase) ||
+            trimmed.StartsWith("https://", StringComparison.OrdinalIgnoreCase))
+        {
+            throw new ArgumentException(CoreStrings.Format(CoreStrings.LocalInvalidFolderPath, pathOrInput), nameof(pathOrInput));
         }
 
         if (trimmed.StartsWith("file://", StringComparison.OrdinalIgnoreCase) &&
@@ -164,24 +173,70 @@ public sealed partial class LocalFileSystemDriveClient : IGoogleDriveClient, ILo
             trimmed = fileUri.LocalPath;
         }
 
-        if (!Path.IsPathRooted(trimmed) || !Path.IsPathFullyQualified(trimmed))
+        if (_rootDirectoryPath is not null)
         {
-            throw new ArgumentException(CoreStrings.Format(CoreStrings.LocalInvalidFolderPath, pathOrInput), nameof(pathOrInput));
+            if (string.Equals(trimmed, "root", StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(trimmed, CoreStrings.MyDriveRootName, StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(trimmed, "My Drive", StringComparison.OrdinalIgnoreCase))
+            {
+                return _rootDirectoryPath;
+            }
+
+            if (TryStripMyDrivePrefix(trimmed, out var relativeUnderMyDrive))
+            {
+                return string.IsNullOrWhiteSpace(relativeUnderMyDrive)
+                    ? _rootDirectoryPath
+                    : ResolveRelativeUnderRoot(_rootDirectoryPath, relativeUnderMyDrive, pathOrInput);
+            }
+
+            if (!Path.IsPathRooted(trimmed))
+            {
+                return ResolveRelativeUnderRoot(_rootDirectoryPath, trimmed, pathOrInput);
+            }
+        }
+
+        return NormalizeAbsolutePathCore(trimmed, pathOrInput);
+    }
+
+    private static string TrimQuotes(string value)
+    {
+        var trimmed = value.Trim();
+        while (trimmed.Length >= 2 && trimmed[0] == '"' && trimmed[^1] == '"')
+        {
+            trimmed = trimmed[1..^1].Trim();
+        }
+
+        return trimmed;
+    }
+
+    private static string NormalizeAbsolutePathCore(string candidate, string originalInput)
+    {
+        candidate = TrimQuotes(candidate);
+        if (candidate.StartsWith("file://", StringComparison.OrdinalIgnoreCase) &&
+            Uri.TryCreate(candidate, UriKind.Absolute, out var fileUri) &&
+            fileUri.IsFile)
+        {
+            candidate = fileUri.LocalPath;
+        }
+
+        if (!Path.IsPathRooted(candidate) || !Path.IsPathFullyQualified(candidate))
+        {
+            throw new ArgumentException(CoreStrings.Format(CoreStrings.LocalInvalidFolderPath, originalInput), nameof(originalInput));
         }
 
         string fullPath;
         try
         {
-            fullPath = Path.GetFullPath(trimmed);
+            fullPath = Path.GetFullPath(candidate);
         }
         catch (Exception ex) when (ex is ArgumentException or NotSupportedException or PathTooLongException or SecurityException)
         {
-            throw new ArgumentException(CoreStrings.Format(CoreStrings.LocalInvalidFolderPath, pathOrInput), nameof(pathOrInput), ex);
+            throw new ArgumentException(CoreStrings.Format(CoreStrings.LocalInvalidFolderPath, originalInput), nameof(originalInput), ex);
         }
 
         if (!Path.IsPathRooted(fullPath))
         {
-            throw new ArgumentException(CoreStrings.Format(CoreStrings.LocalInvalidFolderPath, pathOrInput), nameof(pathOrInput));
+            throw new ArgumentException(CoreStrings.Format(CoreStrings.LocalInvalidFolderPath, originalInput), nameof(originalInput));
         }
 
         var root = Path.GetPathRoot(fullPath) ?? string.Empty;
@@ -191,6 +246,71 @@ public sealed partial class LocalFileSystemDriveClient : IGoogleDriveClient, ILo
         }
 
         return fullPath;
+    }
+
+    private static bool TryStripMyDrivePrefix(string input, out string remainder)
+    {
+        string[] prefixes = [CoreStrings.MyDriveRootName, "My Drive"];
+        foreach (var prefix in prefixes)
+        {
+            if (input.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
+            {
+                var after = input[prefix.Length..].TrimStart();
+                if (after.Length == 0)
+                {
+                    remainder = string.Empty;
+                    return true;
+                }
+
+                if (after[0] is '/' or '\\')
+                {
+                    remainder = after[1..].Trim();
+                    return true;
+                }
+            }
+        }
+
+        remainder = string.Empty;
+        return false;
+    }
+
+    private static string ResolveRelativeUnderRoot(string rootDirectoryPath, string relativeInput, string originalInput)
+    {
+        var rawSegments = relativeInput.Split(['/', '\\'], StringSplitOptions.RemoveEmptyEntries);
+        var current = rootDirectoryPath;
+        foreach (var rawSeg in rawSegments)
+        {
+            var seg = rawSeg.Trim();
+            if (string.IsNullOrEmpty(seg) || seg is "." or "..")
+            {
+                throw new ArgumentException(CoreStrings.Format(CoreStrings.LocalInvalidFolderPath, originalInput), nameof(originalInput));
+            }
+
+            current = Path.Combine(current, seg);
+        }
+
+        var resolved = NormalizeAbsolutePathCore(current, originalInput);
+        if (!IsPathEqualOrUnder(resolved, rootDirectoryPath))
+        {
+            throw new ArgumentException(CoreStrings.Format(CoreStrings.LocalInvalidFolderPath, originalInput), nameof(originalInput));
+        }
+
+        return resolved;
+    }
+
+    private static bool IsPathEqualOrUnder(string candidatePath, string rootPath)
+    {
+        var candidate = candidatePath.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+        var root = rootPath.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+        if (string.Equals(candidate, root, StringComparison.OrdinalIgnoreCase))
+        {
+            return true;
+        }
+
+        var rootWithSep = rootPath.EndsWith(Path.DirectorySeparatorChar)
+            ? rootPath
+            : rootPath + Path.DirectorySeparatorChar;
+        return candidatePath.StartsWith(rootWithSep, StringComparison.OrdinalIgnoreCase);
     }
 
     public Task<DriveAboutInfo> GetAboutAsync(CancellationToken cancellationToken = default)
@@ -756,15 +876,26 @@ public sealed partial class LocalFileSystemDriveClient : IGoogleDriveClient, ILo
         string displayName;
         IReadOnlyList<string> parents;
 
-        if (string.Equals(fullPath, root, StringComparison.OrdinalIgnoreCase) || string.IsNullOrEmpty(di.Parent?.FullName))
+        if (_rootDirectoryPath is not null &&
+            string.Equals(fullPath, _rootDirectoryPath, StringComparison.OrdinalIgnoreCase))
+        {
+            displayName = CoreStrings.MyDriveRootName;
+            parents = [];
+        }
+        else if (string.Equals(fullPath, root, StringComparison.OrdinalIgnoreCase) || string.IsNullOrEmpty(di.Parent?.FullName))
         {
             displayName = BuildRootDisplayName(fullPath);
+            parents = [];
+        }
+        else if (_rootDirectoryPath is not null && !IsPathEqualOrUnder(fullPath, _rootDirectoryPath))
+        {
+            displayName = di.Name;
             parents = [];
         }
         else
         {
             displayName = di.Name;
-            parents = [NormalizeFolderPath(di.Parent.FullName)];
+            parents = [NormalizeAbsolutePathCore(di.Parent.FullName, di.Parent.FullName)];
         }
 
         var appProps = explicitAppProps;

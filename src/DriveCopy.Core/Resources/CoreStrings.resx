@@ -433,4 +433,13 @@
   <data name="AccountComparePhaseHashing" xml:space="preserve">
     <value>SHA-256 ハッシュ照合中...</value>
   </data>
+  <data name="DesktopDriveDisplayNameFormat" xml:space="preserve">
+    <value>{0} ({1}) — {2}</value>
+  </data>
+  <data name="DesktopDriveDefaultLabel" xml:space="preserve">
+    <value>Google ドライブ</value>
+  </data>
+  <data name="DesktopCustomFolderDisplayFormat" xml:space="preserve">
+    <value>指定フォルダ — {0}</value>
+  </data>
 </root>

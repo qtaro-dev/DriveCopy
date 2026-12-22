@@ -104,13 +104,13 @@
     <value>接続解除</value>
   </data>
   <data name="SectionFoldersTitle" xml:space="preserve">
-    <value>3. 対象フォルダ選択（ID / URL 入力またはフォルダ選択）</value>
+    <value>2. 対象フォルダ選択（パス入力またはフォルダ選択）</value>
   </data>
   <data name="LabelSourceFolder" xml:space="preserve">
-    <value>コピー元フォルダ ID / URL:</value>
+    <value>コピー元フォルダ:</value>
   </data>
   <data name="LabelDestFolder" xml:space="preserve">
-    <value>コピー先親フォルダ ID / URL:</value>
+    <value>コピー先親フォルダ:</value>
   </data>
   <data name="LabelResolvedName" xml:space="preserve">
     <value>フォルダ名:</value>
@@ -125,7 +125,7 @@
     <value>一覧から選択...</value>
   </data>
   <data name="SectionStorageTitle" xml:space="preserve">
-    <value>4. 一時保存領域と転送ポリシー（1 GB = 1,000,000,000 バイト）</value>
+    <value>3. 一時保存領域と転送ポリシー（1 GB = 1,000,000,000 バイト）</value>
   </data>
   <data name="LabelTempFolder" xml:space="preserve">
     <value>一時保存フォルダ:</value>
@@ -170,7 +170,7 @@
     <value>残り許容量:</value>
   </data>
   <data name="SectionProgressTitle" xml:space="preserve">
-    <value>5. 実行制御と進捗状況</value>
+    <value>4. 実行制御と進捗状況</value>
   </data>
   <data name="LabelCurrentFile" xml:space="preserve">
     <value>処理中ファイル:</value>
@@ -1084,7 +1084,7 @@ Windows 11 向けアプリケーションです。</value>
     <value>動作モード(_M)</value>
   </data>
   <data name="MenuModeLocalFolder" xml:space="preserve">
-    <value>ローカルフォルダ／マウントドライブ（既定）</value>
+    <value>Google ドライブ アプリ連携（OAuth 不要）</value>
   </data>
   <data name="MenuModeGoogleOAuth" xml:space="preserve">
     <value>Google Drive API (OAuth)</value>
@@ -1130,5 +1130,62 @@ Windows 11 向けアプリケーションです。</value>
   </data>
   <data name="CliCompareLocalMissingArgs" xml:space="preserve">
     <value>ローカル比較モードには --source=&lt;フォルダパス&gt; と --dest=&lt;フォルダパス&gt; の指定が必要です。</value>
+  </data>
+  <data name="SectionDesktopDriveTitle" xml:space="preserve">
+    <value>1. Google ドライブ アプリ連携（OAuth 設定不要）</value>
+  </data>
+  <data name="ButtonSwitchToOAuthMode" xml:space="preserve">
+    <value>OAuth モードへ切替</value>
+  </data>
+  <data name="ButtonSwitchToDesktopMode" xml:space="preserve">
+    <value>Googleドライブアプリ連携へ切替</value>
+  </data>
+  <data name="DesktopStatusTwoOrMoreFormat" xml:space="preserve">
+    <value>パソコン版 Google ドライブを検出しました（{0} 台のアカウントドライブを認識済み）</value>
+  </data>
+  <data name="DesktopStatusSingleDrive" xml:space="preserve">
+    <value>パソコン版 Google ドライブを検出しました（1 台のみ認識中 — コピー先アカウントを追加するか「フォルダ直接指定...」で選択してください）</value>
+  </data>
+  <data name="DesktopStatusInstalledNoDrives" xml:space="preserve">
+    <value>パソコン版 Google ドライブはインストール済みですが、マウントドライブが見つかりません。ログイン後に「再検出」を押してください。</value>
+  </data>
+  <data name="DesktopStatusNotInstalledFallback" xml:space="preserve">
+    <value>パソコン版 Google ドライブは未検出です。パソコン版 Google ドライブを導入してログイン後に「再検出」を押すか、「フォルダ直接指定...」でフォルダを選択してください。</value>
+  </data>
+  <data name="SectionDesktopAccountsTitle" xml:space="preserve">
+    <value>1. アカウント接続（パソコン版 Google ドライブ）</value>
+  </data>
+  <data name="DesktopSourceAccountHeader" xml:space="preserve">
+    <value>コピー元アカウント（読み取り専用）</value>
+  </data>
+  <data name="DesktopDestAccountHeader" xml:space="preserve">
+    <value>コピー先アカウント（削除・上書き・権限変更なし）</value>
+  </data>
+  <data name="ButtonAddDriveAccount" xml:space="preserve">
+    <value>アカウント追加・ログイン</value>
+  </data>
+  <data name="ButtonRefreshMountedDrives" xml:space="preserve">
+    <value>再検出</value>
+  </data>
+  <data name="ButtonSelectCustomMount" xml:space="preserve">
+    <value>フォルダ直接指定...</value>
+  </data>
+  <data name="DesktopWarningSingleDriveFormat" xml:space="preserve">
+    <value>コピー先アカウントが未選択です（現在 {0} のみ認識中）。別アカウントを追加するには「アカウント追加・ログイン」を押し、タスクバー通知領域の Google ドライブアイコン → 歯車メニュー →「別のアカウントを追加」でログイン後に「再検出」をクリックしてください。</value>
+  </data>
+  <data name="DesktopWarningSameMountFormat" xml:space="preserve">
+    <value>コピー元とコピー先に同じマウントドライブ（{0}）が選択されています。別のアカウントまたは異なるサブフォルダを指定してください。</value>
+  </data>
+  <data name="DesktopAddAccountGuideInstalled" xml:space="preserve">
+    <value>パソコン版 Google ドライブを起動（または前面表示）しました。画面右下のタスクバー通知領域（^）にある Google ドライブアイコン → 右上の歯車/アカウントアイコン →「別のアカウントを追加」からコピー先の Google アカウントへログインし、完了後に「再検出」ボタンを押してください。</value>
+  </data>
+  <data name="DesktopAddAccountGuideNotInstalled" xml:space="preserve">
+    <value>パソコン版 Google ドライブ（GoogleDriveFS.exe）が見つかりませんでした。パソコン版 Google ドライブをインストールしてログイン後に「再検出」を押すか、「フォルダ直接指定...」をご利用ください。</value>
+  </data>
+  <data name="DialogSelectCustomMountSourceTitle" xml:space="preserve">
+    <value>コピー元として使う Google ドライブ／ローカルフォルダを選択</value>
+  </data>
+  <data name="DialogSelectCustomMountDestTitle" xml:space="preserve">
+    <value>コピー先として使う Google ドライブ／ローカルフォルダを選択</value>
   </data>
 </root>
