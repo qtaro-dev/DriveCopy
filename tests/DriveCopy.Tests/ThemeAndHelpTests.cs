@@ -190,7 +190,7 @@ public sealed class ThemeAndHelpTests : IDisposable
         string[] requiredKeywords =
         [
             "概要",
-            "OAuth",
+            "Google ドライブ",
             "アカウント",
             "フォルダ選択",
             "最大使用容量",
@@ -206,7 +206,7 @@ public sealed class ThemeAndHelpTests : IDisposable
             "推奨設定",
             "429",
             "テーマの変更方法",
-            "7 日間"
+            "ドライブ比較"
         ];
 
         foreach (var kw in requiredKeywords)

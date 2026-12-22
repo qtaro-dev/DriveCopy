@@ -76,7 +76,7 @@ public partial class App : Application
             var sourceArg = ParseArgValue(e.Args, "--source=");
             var destArg = ParseArgValue(e.Args, "--dest=");
             var csvArg = ParseArgValue(e.Args, "--csv=");
-            var effectiveMode = backendModeOverride ?? settingsService.Load().BackendMode;
+            var effectiveMode = backendModeOverride ?? TransferBackendMode.LocalFolder;
 
             _ = ExecuteCliCompareAndShutdownAsync(
                 sourceArg,

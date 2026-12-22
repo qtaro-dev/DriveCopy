@@ -26,7 +26,10 @@ public sealed record AppUiSettings(
     DateTimeOffset? LastTempFolderUpdatedAtUtc = null,
     TransferBackendMode BackendMode = TransferBackendMode.LocalFolder,
     string? LastLocalSourceFolderPath = null,
-    string? LastLocalDestFolderPath = null);
+    string? LastLocalDestFolderPath = null,
+    bool HasExplicitBackendModePreference = false,
+    string? LastLocalSourceMountPath = null,
+    string? LastLocalDestMountPath = null);
 
 public interface IAppSettingsService
 {

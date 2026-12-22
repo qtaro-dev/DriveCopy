@@ -28,26 +28,29 @@ public sealed class DriveFolderResolver
     {
         ArgumentNullException.ThrowIfNull(client);
 
-        if (client is ILocalPathDriveClient localClient)
+        string folderId;
+        ILocalPathDriveClient? localClient = client as ILocalPathDriveClient;
+        if (localClient is not null)
         {
-            var normalizedPath = localClient.NormalizeFolderPath(folderIdOrUrl);
-            var localMeta = await GetCachedMetadataAsync(client, normalizedPath, bypassCache: true, cancellationToken).ConfigureAwait(false);
-            if (!localMeta.IsFolder)
-            {
-                throw new InvalidOperationException(
-                    CoreStrings.Format(CoreStrings.FolderNotAFolder, localMeta.Name, localMeta.Id));
-            }
-
-            return new ResolvedFolderInfo(localMeta.Id, localMeta.Name, localMeta.Id, localMeta);
+            folderId = localClient.NormalizeFolderPath(folderIdOrUrl);
         }
-
-        var folderId = DriveFolderInputParser.ExtractFolderId(folderIdOrUrl);
+        else
+        {
+            folderId = DriveFolderInputParser.ExtractFolderId(folderIdOrUrl);
+        }
 
         var targetMeta = await GetCachedMetadataAsync(client, folderId, bypassCache: true, cancellationToken).ConfigureAwait(false);
         if (!targetMeta.IsFolder)
         {
             throw new InvalidOperationException(
                 CoreStrings.Format(CoreStrings.FolderNotAFolder, targetMeta.Name, targetMeta.Id));
+        }
+
+        if (localClient is not null &&
+            (string.IsNullOrWhiteSpace(localClient.RootDirectoryPath) ||
+             !IsPathEqualOrUnder(targetMeta.Id, localClient.RootDirectoryPath)))
+        {
+            return new ResolvedFolderInfo(targetMeta.Id, targetMeta.Name, targetMeta.Id, targetMeta);
         }
 
         var segments = new List<string>();
@@ -115,5 +118,20 @@ public sealed class DriveFolderResolver
         }
 
         return string.IsNullOrWhiteSpace(metadata.Name) ? metadata.Id : metadata.Name;
+    }
+
+    private static bool IsPathEqualOrUnder(string candidatePath, string rootPath)
+    {
+        var candidate = candidatePath.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+        var root = rootPath.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+        if (string.Equals(candidate, root, StringComparison.OrdinalIgnoreCase))
+        {
+            return true;
+        }
+
+        var rootWithSep = rootPath.EndsWith(Path.DirectorySeparatorChar)
+            ? rootPath
+            : rootPath + Path.DirectorySeparatorChar;
+        return candidatePath.StartsWith(rootWithSep, StringComparison.OrdinalIgnoreCase);
     }
 }

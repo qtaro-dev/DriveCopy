@@ -305,19 +305,25 @@ public sealed class V112RegressionTests : IAsyncLifetime
                 PumpDispatcher();
 
                 var mainCombos = FindVisualChildren<ComboBox>(mainWin).ToList();
-                Assert.Equal(2, mainCombos.Count);
+                Assert.Equal(4, mainCombos.Count);
+                var policyComboCount = 0;
                 foreach (var combo in mainCombos)
                 {
                     combo.UpdateLayout();
                     var visibleTexts = GetComboVisibleText(combo);
                     Assert.DoesNotContain(visibleTexts, t => t.Contains("EnumOption", StringComparison.Ordinal));
-                    Assert.Contains(visibleTexts, t => t == UiStrings.PolicyOversizeHold || t == UiStrings.PolicyConflictDistinctName);
+                    Assert.DoesNotContain(visibleTexts, t => t.Contains("MountedGoogleDriveInfo", StringComparison.Ordinal));
+                    if (visibleTexts.Any(t => t == UiStrings.PolicyOversizeHold || t == UiStrings.PolicyConflictDistinctName))
+                    {
+                        policyComboCount++;
+                    }
 
                     combo.IsDropDownOpen = true;
                     PumpDispatcher();
                     combo.IsDropDownOpen = false;
                     PumpDispatcher();
                 }
+                Assert.Equal(2, policyComboCount);
                 mainWin.Close();
 
                 var logVm = new LogViewerViewModel(new StubDialogService(), []);

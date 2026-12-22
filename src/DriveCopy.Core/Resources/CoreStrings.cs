@@ -158,4 +158,7 @@ public static class CoreStrings
     public static string LocalInvalidChildName => GetString(nameof(LocalInvalidChildName));
     public static string LocalUploadSessionInvalid => GetString(nameof(LocalUploadSessionInvalid));
     public static string AccountComparePhaseHashing => GetString(nameof(AccountComparePhaseHashing));
+    public static string DesktopDriveDisplayNameFormat => GetString(nameof(DesktopDriveDisplayNameFormat));
+    public static string DesktopDriveDefaultLabel => GetString(nameof(DesktopDriveDefaultLabel));
+    public static string DesktopCustomFolderDisplayFormat => GetString(nameof(DesktopCustomFolderDisplayFormat));
 }
